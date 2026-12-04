@@ -1,8 +1,8 @@
 // 한도 현황 카드 — 계정별 사용액·한도·사용률을 원장(ledger) 표로. 기간은 정산 방식에 따라 월 또는 분기(월 한도 = 분기 ÷ 3).
-import { api } from "../api.js?v=594d1e3";
-import { fxStrip, loadFx } from "../fx.js?v=594d1e3";
-import { clear, h, money, spinner, tip } from "../ui.js?v=594d1e3";
-import { isDateRange, periodCaption } from "../period.js?v=594d1e3";
+import { api } from "../api.js?v=3cd739c";
+import { fxStrip, loadFx } from "../fx.js?v=3cd739c";
+import { CORP_CARD_NOTE, clear, h, icon, money, spinner, tip } from "../ui.js?v=3cd739c";
+import { isDateRange, periodCaption } from "../period.js?v=3cd739c";
 
 export function limitsCard(period, { compact = false } = {}) {
   const monthly = /^\d{4}-\d{2}$/.test(period);
@@ -13,7 +13,7 @@ export function limitsCard(period, { compact = false } = {}) {
     "section",
     { class: "card" },
     h("div", { class: "card-head" }, h("div", { class: "card-title" }, isDateRange(period) ? "기간 사용액" : `${monthly ? "월" : "분기"} 한도 현황`,
-      tip(isDateRange(period) ? "사용일로 합산한 증빙의 금액입니다." : `한도 초과분은 비적격으로 처리합니다.${monthly ? "\n월 한도 = 분기 한도 ÷ 3" : ""}`)),
+      tip(isDateRange(period) ? "사용일로 합산한 증빙의 금액입니다." : `한도 초과분은 비적격으로 처리합니다.${monthly ? "\n월 한도 = 분기 한도 ÷ 3" : ""}\n${CORP_CARD_NOTE}`)),
       h("div", { class: "card-meta" }, periodCaption(period))),
     fxBar.node,
     body,
@@ -84,6 +84,7 @@ async function load(body, period, fxBar) {
             )
           : null,
       ),
+      h("p", { class: "limit-note" }, icon("info"), h("span", {}, CORP_CARD_NOTE)),
     );
   } catch {
     clear(body);

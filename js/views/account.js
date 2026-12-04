@@ -1,13 +1,14 @@
 // 내 계정 — 역할·지국·계정 종류. 지국 담당자 외 역할은 메뉴가 준비 중임을 안내한다.
-import { api } from "../api.js?v=594d1e3";
-import { ACCT, BRANCH, ROLE, errorText, h } from "../ui.js?v=594d1e3";
-import { motionControl } from "../motion.js?v=594d1e3";
-import { pageHeader } from "./shell.js?v=594d1e3";
+import { api } from "../api.js?v=3cd739c";
+import { ACCT, BRANCH, ROLE, errorText, h } from "../ui.js?v=3cd739c";
+import { motionControl } from "../motion.js?v=3cd739c";
+import { pageHeader } from "./shell.js?v=3cd739c";
 
 const PERMS = {
   staff: ["자기 지국 증빙 업로드(관리웹·촬영앱)", "자기 지국 증빙 조회·수정·제출·제출 취소·삭제", "분기 한도 현황 조회", "정산 출력(자기 지국)"],
   imc: ["홈: 지국별 분기 한도 소진 현황", "전체 지국 증빙 조회", "적격/비적격 분류·반려·내 결재 취소", "지국별 분기 한도 설정", "AI 적격 정책 관리", "정산 출력"],
-  bureau_chief: ["홈: 지국별 분기 한도 소진 현황", "전체 지국 증빙 조회", "비적격 증빙 전결(승인·불승인·반려)·내 결재 취소"],
+  intl_head: ["홈: 지국별 분기 한도 소진 현황", "전체 지국 증빙 조회", "비적격 증빙 전결(승인·불승인·반려)·내 결재 취소"],
+  bureau_chief: ["보도국장 역할은 2026년 12월 폐지되어 이용할 수 있는 화면이 없습니다. 통합관리 마스터에게 계정 정리를 요청하세요."],
   division_head: ["홈: 지국별 분기 한도 소진 현황", "전체 지국 증빙 조회", "비적격 증빙 전결(승인·불승인·반려)·내 결재 취소"],
   finance: ["홈: 지국별 분기 한도 소진 현황", "전체 지국 증빙 조회", "증빙 최종 결재·반려·내 결재 취소", "지국별 분기 한도 설정", "AI 적격 정책 관리", "정산 출력"],
   admin: ["재무팀 권한 전체", "지국별 분기 한도 설정·AI 적격 정책 관리·정산 출력", "계정·시스템 관리"],

@@ -112,10 +112,10 @@ export const STATUS = {
   flagged: { label: "지국 검토 필요", cls: "chip-neutral" },
   returned: { label: "지국 수정 필요(반려)", cls: "chip-bad" },
   submitted: { label: "보도BIZ팀 결재중", cls: "chip-info" },
-  chief_review: { label: "보도국장 결재중", cls: "chip-info" },
+  chief_review: { label: "국제부장 결재중", cls: "chip-info" },
   finance_review: { label: "재무팀 결재중", cls: "chip-info" },
   approved: { label: "결재 완료", cls: "chip-ok" },
-  rejected: { label: "보도국장 불승인", cls: "chip-bad" },
+  rejected: { label: "국제부장 불승인", cls: "chip-bad" },
   filed: { label: "보관 완료", cls: "chip-ok" },
   deleted: { label: "삭제됨", cls: "chip-muted" },
 };
@@ -125,7 +125,7 @@ export const STAFF_EDITABLE = new Set([...WRITING_STATUSES, "returned"]);
 export const IN_REVIEW = new Set(["submitted", "chief_review", "finance_review"]);
 export const FINAL = new Set(["approved", "rejected", "deleted"]);
 export const ELIGIBILITY = { eligible: ["적격", "ok"], ineligible: ["비적격", "bad"] };
-export const REVIEWER_ROLES = new Set(["imc", "bureau_chief", "division_head", "finance", "admin"]);
+export const REVIEWER_ROLES = new Set(["imc", "intl_head", "division_head", "finance", "admin"]);
 export const ACTION_LABEL = { submit: "제출", withdraw: "제출 취소", approve: "승인", return: "반려", reject: "불승인", cancel: "결재 취소" };
 export const REVIEW_OUTCOME = {
   reject: "지급 대상에서 제외하고 결재를 종료합니다.",
@@ -147,7 +147,7 @@ export function aiKey(gate) {
   return gate.verdict === "fail" && gate.override ? "override" : gate.verdict;
 }
 export const ROLE = {
-  staff: "지국 담당자", imc: "보도BIZ팀", bureau_chief: "보도국장",
+  staff: "지국 담당자", imc: "보도BIZ팀", intl_head: "국제부장", bureau_chief: "보도국장(폐지)",
   division_head: "보도본부장", finance: "재무팀", admin: "관리자",
 };
 // 저장된 결재 이력과 구버전 API의 팀 표기도 화면에서는 현재 이름으로 보인다.
@@ -186,6 +186,19 @@ export function money(n, cur = "USD") {
   } catch {
     return `${cur} ${Number(n).toFixed(2)}`;
   }
+}
+// 한도 화면 공통 안내(2026-12-03 회의) — 법인카드 정산분이 빠진 금액을 실제 남은 한도로 오해하지 않게
+export const CORP_CARD_NOTE = "법인카드 사용분은 들어가 있지 않은 참고용 금액입니다. 실제 남은 한도는 법인카드 정산액을 빼고 판단하세요.";
+
+// 금액 수정 표시(2026-12-03 회의) — AI가 읽은 금액과 다르게 제출·수정된 증빙. 목록의 금액 바로 아래에 붙인다
+export function amountEditNote(entry, { long = false } = {}) {
+  const ed = entry?.amountEdit;
+  if (!ed || ed.delta == null) return null;
+  const sign = ed.delta > 0 ? "+" : "−";
+  const delta = `${sign}${money(Math.abs(ed.delta), entry.currency)}`;
+  const from = `AI 판독 ${money(ed.aiAmount, entry.currency)} → ${money(ed.amount, entry.currency)}`;
+  return h("span", { class: "amount-edit", title: `${from} · ${delta}${ed.at ? ` · ${dateTime(ed.at)}` : ""}` },
+    icon("edit"), h("span", {}, long ? `${from} (${delta})` : `금액 수정 ${delta}`));
 }
 export function dateText(v) {
   if (!v) return "—";
@@ -268,10 +281,11 @@ export function statusChip(status) {
 
 export function mobileReceiptCard(entry, { open, selection, branch, statusDetail, below }) {
   const details = [branch, dateText(entry.txnDate), entry.account].filter(Boolean).join(" · ");
-  return h("li", { class: "receipt-card" }, selection,
+  return h("li", { class: `receipt-card${entry.amountEdit ? " amount-edited" : ""}` }, selection,
     h("button", { class: "receipt-card-open", type: "button", onclick: open },
       h("span", { class: "receipt-card-top" }, h("b", {}, entry.merchantKo || entry.merchant || "증빙 상세"),
         h("strong", { class: "mono" }, money(entry.amount, entry.currency))),
+      amountEditNote(entry),
       h("span", { class: "receipt-card-meta" }, details),
       h("span", { class: "receipt-card-status" }, statusChip(entry.status), resubmittedBadge(entry), statusDetail, icon("chevron"))),
     below ? h("div", { class: "receipt-card-extra" }, below) : null);

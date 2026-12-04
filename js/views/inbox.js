@@ -1,19 +1,19 @@
 // 결재함 — 내 역할이 처리할 단계의 증빙(전 지국). 건별 또는 선택한 여러 건을 결재한다.
-import { api } from "../api.js?v=594d1e3";
+import { api } from "../api.js?v=3cd739c";
 import {
-  BRANCH, ELIGIBILITY, REVIEW_OUTCOME, ROLE, chip, clear, confirmDialog, dateText, dateTime, displayTeamName, empty, errorText, h, icon, metricTile, mobileDisclosure, mobileReceiptCard, money,
+  BRANCH, ELIGIBILITY, REVIEW_OUTCOME, ROLE, amountEditNote, chip, clear, confirmDialog, dateText, dateTime, displayTeamName, empty, errorText, h, icon, metricTile, mobileDisclosure, mobileReceiptCard, money,
   promptDialog, quarterLabel, resubmittedBadge, select, spinner, statusChip, toast,
-} from "../ui.js?v=594d1e3";
-import { isPeriodOf, periodOfEntry, periodControls, savedDateRange, unitName } from "../period.js?v=594d1e3";
-import { aiGateMark } from "../aigate.js?v=594d1e3";
-import { compactFlow } from "../flow.js?v=594d1e3";
-import { createPager } from "../pager.js?v=594d1e3";
-import { openDrawer } from "./entries.js?v=594d1e3";
-import { pageHeader, setNavBadge } from "./shell.js?v=594d1e3";
+} from "../ui.js?v=3cd739c";
+import { isPeriodOf, periodOfEntry, periodControls, savedDateRange, unitName } from "../period.js?v=3cd739c";
+import { aiGateMark } from "../aigate.js?v=3cd739c";
+import { compactFlow } from "../flow.js?v=3cd739c";
+import { createPager } from "../pager.js?v=3cd739c";
+import { openDrawer } from "./entries.js?v=3cd739c";
+import { pageHeader, setNavBadge } from "./shell.js?v=3cd739c";
 
 const ROLE_GUIDE = {
-  imc: "제출된 증빙을 원본과 대조해 적격 / 비적격으로 분류합니다. 적격은 재무팀으로, 비적격(사유 필수)은 보도국장 전결로 올라갑니다.",
-  bureau_chief: "보도BIZ팀이 비적격으로 분류한 증빙입니다. 승인하면 재무팀 최종 검토로, 불승인하면 지급하지 않고 종결됩니다.",
+  imc: "제출된 증빙을 원본과 대조해 적격 / 비적격으로 분류합니다. 적격은 재무팀으로, 비적격(사유 필수)은 국제부장 전결로 올라갑니다.",
+  intl_head: "보도BIZ팀이 비적격으로 분류한 증빙입니다. 승인하면 재무팀 최종 검토로, 불승인하면 지급하지 않고 종결됩니다.",
   division_head: "보도BIZ팀이 비적격으로 분류한 증빙입니다. 승인하면 재무팀 최종 검토로, 불승인하면 지급하지 않고 종결됩니다.",
   finance: "결재선을 거친 증빙을 최종 검토하고 결재합니다. 문제가 있으면 사유를 적어 지국으로 반려합니다.",
   admin: "재무팀 최종 검토 단계 증빙입니다.",
@@ -27,10 +27,10 @@ const BULK = {
   submitted: { roles: ["imc"], actions: [
     { label: "적격 판정", icon: "check", primary: true, body: { action: "approve", eligibility: "eligible" }, outcome: APPROVE_TO_FINANCE },
     { label: "비적격 판정", icon: "alert", body: { action: "approve", eligibility: "ineligible" }, reason: "비적격 사유",
-      outcome: "보도국장·보도본부장 전결 단계로 보냅니다." },
+      outcome: "국제부장·보도본부장 전결 단계로 보냅니다." },
     RETURN,
   ] },
-  chief_review: { roles: ["bureau_chief", "division_head"], actions: [
+  chief_review: { roles: ["intl_head", "division_head"], actions: [
     { label: "승인", icon: "check", primary: true, body: { action: "approve" }, outcome: APPROVE_TO_FINANCE },
     { label: "불승인", icon: "x", body: { action: "reject" }, reason: "불승인 사유",
       outcome: REVIEW_OUTCOME.reject, danger: true },
@@ -41,6 +41,10 @@ const BULK = {
     RETURN,
   ] },
 };
+
+// AI가 정책 위반 여부를 판단하지 못한 증빙 — 전체 선택·일괄 결재에서 빼고 상세에서 한 건씩 결재한다(2026-12-03 회의, 서버도 막는다)
+const AI_HOLD = new Set(["uncertain", "error"]);
+const aiHold = (e) => AI_HOLD.has(e.aiGate?.verdict);
 
 // 결재 판단에 필요한 사유 한 줄 — 보도BIZ팀의 비적격 사유, 지국 소명, AI 위반 근거, 한도 초과
 function reasonParts(e) {
@@ -92,6 +96,8 @@ export function renderInbox(el, { me }) {
   const kpiBar = h("div", { class: "kpis kpis-sm" });
   const bulk = h("div", { class: "bulkbar inbox-bulkbar" });
   const result = h("div", { class: "inbox-bulk-result", "aria-live": "polite", hidden: true });
+  const undo = h("div", { class: "inbox-bulk-undo", "aria-live": "polite", hidden: true });
+  const holdNote = h("p", { class: "inbox-hold-note", hidden: true });
   const tableWrap = h("div", { class: "table-wrap" }, h("div", { class: "card-loading" }, spinner()));
   const pagerBox = h("div", {});
   const pager = createPager("inbox", () => paint());
@@ -118,6 +124,8 @@ export function renderInbox(el, { me }) {
       h("div", { class: "toolbar mobile-toolbar inbox-toolbar" }, filters),
       bulk,
       result,
+      undo,
+      holdNote,
       tableWrap,
       pagerBox,
     ),
@@ -129,6 +137,7 @@ export function renderInbox(el, { me }) {
     if (!keepSelection) {
       selected.clear();
       result.hidden = true;
+      undo.hidden = true;
     }
     paintBulk();
     try {
@@ -147,10 +156,8 @@ export function renderInbox(el, { me }) {
     }
   }
 
-  const bulkable = (e) => {
-    const b = BULK[e.status];
-    return b?.roles.includes(me.role);
-  };
+  const canAct = (e) => Boolean(BULK[e.status]?.roles.includes(me.role));
+  const bulkable = (e) => canAct(e) && !aiHold(e);
 
   function paint() {
     const list = rows.filter((e) => branchFilter === "all" || e.branchId === branchFilter);
@@ -176,6 +183,9 @@ export function renderInbox(el, { me }) {
     const pageRows = pager.slice(list); // 선택은 쪽을 넘어서도 유지, '전체 선택'은 지금 보이는 쪽만
     pagerBox.append(pager.node(list.length));
     const canBulk = pageRows.filter(bulkable);
+    const held = list.filter((e) => canAct(e) && aiHold(e)).length;
+    holdNote.hidden = !held;
+    holdNote.replaceChildren(icon("shield"), h("span", {}, `AI 판단 보류 ${held}건은 전체 선택·일괄 결재에서 빠집니다. 증빙을 열어 한 건씩 결재하세요.`));
     const selectAll = () => {
       const all = h("input", { type: "checkbox", class: "check", "aria-label": "이 페이지 전체 선택", disabled: !canBulk.length });
       all.checked = canBulk.length > 0 && canBulk.every((e) => selected.has(e.id));
@@ -186,7 +196,9 @@ export function renderInbox(el, { me }) {
       return all;
     };
     const selectOne = (e) => {
-      const cb = h("input", { type: "checkbox", class: "check", "aria-label": "선택", disabled: !bulkable(e) });
+      const hold = canAct(e) && aiHold(e);
+      const cb = h("input", { type: "checkbox", class: "check", "aria-label": hold ? "AI 판단 보류 — 개별 결재" : "선택", disabled: !bulkable(e),
+        title: hold ? "AI 판단 보류 증빙은 상세에서 한 건씩 결재합니다" : null });
       cb.checked = selected.has(e.id);
       cb.addEventListener("click", (ev) => ev.stopPropagation());
       cb.addEventListener("change", () => ((cb.checked ? selected.add(e.id) : selected.delete(e.id)), paint()));
@@ -210,7 +222,7 @@ export function renderInbox(el, { me }) {
             const open = () => openDrawer(e.id, me, load);
             return h(
               "tr",
-              { class: `row-link${selected.has(e.id) ? " selected" : ""}`, onclick: open },
+              { class: `row-link${selected.has(e.id) ? " selected" : ""}${e.amountEdit ? " amount-edited" : ""}`, onclick: open },
               h("td", { class: "cell-check" }, selectOne(e)),
               h("td", {}, `${BRANCH[e.branchId] || e.branchId}`),
               h("td", { class: "mono" }, dateText(e.txnDate), h("div", { class: "cell-sub" }, quarterLabel(periodOfEntry(e)))),
@@ -218,7 +230,7 @@ export function renderInbox(el, { me }) {
                 h("div", { class: "cell-main" }, h("button", { class: "queue-open", type: "button", onclick: (event) => { event.stopPropagation(); open(); } }, e.merchantKo || e.merchant || "증빙 상세")),
                 e.memo ? h("div", { class: "cell-sub" }, e.memo) : null),
               h("td", {}, e.account || "—"),
-              h("td", { class: "queue-amount mono strong" }, money(e.amount, e.currency)),
+              h("td", { class: "queue-amount" }, h("div", { class: "mono strong amount-value" }, money(e.amount, e.currency)), amountEditNote(e)),
               // 올라온 시각·직전 결재자는 마우스를 올리면 보인다
               h("td", { title: `올라온 시각 ${dateTime(last?.at || e.updatedAt)}${last?.roleLabel ? ` · ${displayTeamName(last.roleLabel)}` : ""}` },
                 h("div", { class: "queue-status" }, statusChip(e.status), resubmittedBadge(e), statusDetail(e))),
@@ -231,7 +243,7 @@ export function renderInbox(el, { me }) {
       h("div", { class: "mobile-receipts" },
         canBulk.length ? h("label", { class: "receipt-card-select-all" }, selectAll(), "이 페이지 전체 선택") : null,
         h("ul", { class: "receipt-cards", "aria-label": "결재할 증빙" }, pageRows.map((e) => mobileReceiptCard(e, {
-          selection: bulkable(e) ? selectOne(e) : null,
+          selection: canAct(e) ? selectOne(e) : null,
           open: () => openDrawer(e.id, me, load), branch: BRANCH[e.branchId] || e.branchId,
           statusDetail: statusDetail(e),
           below: h("dl", { class: "queue-card-meta" },
@@ -298,18 +310,21 @@ export function renderInbox(el, { me }) {
       paintBulk();
       result.hidden = true;
       const failed = [];
+      const succeeded = [];
       for (const e of picked) {
         try {
           await api.post(`/entries/${encodeURIComponent(e.id)}/review`, {
-            ...action.body, comment, expectedStatus: e.status,
+            ...action.body, comment, expectedStatus: e.status, bulk: true,
           });
           selected.delete(e.id);
+          succeeded.push(e);
         } catch (ex) {
           failed.push({ entry: e, error: errorText(ex) });
         }
       }
       const done = picked.length - failed.length;
       await load({ keepSelection: true });
+      showUndo(succeeded, action);
       if (failed.length) {
         const summary = `${done}건 처리 · ${failed.length}건 실패`;
         result.hidden = false;
@@ -325,6 +340,42 @@ export function renderInbox(el, { me }) {
       reviewing = false;
       paintBulk();
     }
+  }
+
+  // 방금 일괄 처리한 결재를 되돌린다 — 반려가 아니라 '내 결재 취소'. 다음 단계가 이미 처리한 건은 서버가 거절한다
+  function showUndo(done, action) {
+    undo.hidden = !done.length || action.body.action === "return";
+    if (undo.hidden) return;
+    const btn = h("button", { class: "btn btn-ghost btn-sm", type: "button" }, icon("refresh"), h("span", {}, `방금 처리한 ${done.length}건 결재 취소`));
+    btn.addEventListener("click", async () => {
+      const ok = await confirmDialog({
+        title: `${done.length}건 결재 취소`,
+        message: h("div", {}, h("p", {}, `방금 ${action.label}한 증빙을 결재 전 상태로 되돌립니다.`),
+          h("p", { class: "muted small" }, "다음 단계 담당자가 이미 처리한 증빙은 취소되지 않습니다. 취소 내역은 결재 이력에 남습니다.")),
+        confirm: "결재 취소",
+      });
+      if (!ok) return;
+      btn.disabled = true;
+      const failed = [];
+      for (const e of done) {
+        try {
+          await api.post(`/entries/${encodeURIComponent(e.id)}/cancel-review`, { comment: "일괄 결재 취소" });
+        } catch (ex) {
+          failed.push({ entry: e, error: errorText(ex) });
+        }
+      }
+      undo.hidden = true;
+      await load({ keepSelection: true });
+      if (failed.length) {
+        result.hidden = false;
+        clear(result).append(h("details", { open: true },
+          h("summary", {}, `${done.length - failed.length}건 취소 · ${failed.length}건 실패`),
+          h("ul", { class: "reason-list" }, failed.map(({ entry, error }) =>
+            h("li", {}, h("b", {}, entry.merchantKo || entry.merchant || entry.id), ` · ${error}`)))));
+        toast(`${failed.length}건은 취소하지 못했습니다`, "warn");
+      } else toast(`${done.length}건 결재를 취소했습니다`, "ok");
+    });
+    undo.replaceChildren(h("span", {}, `${done.length}건 ${action.label} 완료. 잘못 처리했다면 바로 되돌릴 수 있습니다.`), btn);
   }
 
   load();

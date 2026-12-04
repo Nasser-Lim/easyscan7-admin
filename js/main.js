@@ -1,21 +1,21 @@
 // 관리웹 진입점 — 세션 확인 → 로그인 화면 또는 앱 셸 + 해시 라우터.
-import { api, hasSession, logout, onSignedOut } from "./api.js?v=594d1e3";
-import { clear, h, spinner, toast, errorText, updateCatalog, workSummaryDialog } from "./ui.js?v=594d1e3";
-import { renderLogin } from "./views/login.js?v=594d1e3";
-import { renderShell, setActiveNav } from "./views/shell.js?v=594d1e3";
-import { renderHome } from "./views/home.js?v=594d1e3";
-import { renderUpload } from "./views/upload.js?v=594d1e3";
-import { renderEntries } from "./views/entries.js?v=594d1e3";
-import { renderAccount } from "./views/account.js?v=594d1e3";
-import { renderInbox, refreshInboxBadge } from "./views/inbox.js?v=594d1e3";
-import { renderHelp } from "./views/help.js?v=594d1e3";
-import { renderLimitSettings } from "./views/limitcfg.js?v=594d1e3";
-import { renderPolicy } from "./views/policy.js?v=594d1e3";
-import { renderSettle } from "./views/settle.js?v=594d1e3";
-import { renderBureau } from "./views/bureau.js?v=594d1e3";
-import { renderMaster } from "./views/master.js?v=594d1e3";
-import { initUploadQueue, resetUploadQueue } from "./uploadjob.js?v=594d1e3";
-import { loadMode } from "./period.js?v=594d1e3";
+import { api, hasSession, logout, onSignedOut } from "./api.js?v=3cd739c";
+import { clear, h, spinner, toast, errorText, updateCatalog, workSummaryDialog } from "./ui.js?v=3cd739c";
+import { renderLogin } from "./views/login.js?v=3cd739c";
+import { renderShell, setActiveNav } from "./views/shell.js?v=3cd739c";
+import { renderHome } from "./views/home.js?v=3cd739c";
+import { renderUpload } from "./views/upload.js?v=3cd739c";
+import { renderEntries } from "./views/entries.js?v=3cd739c";
+import { renderAccount } from "./views/account.js?v=3cd739c";
+import { renderInbox, refreshInboxBadge } from "./views/inbox.js?v=3cd739c";
+import { renderHelp } from "./views/help.js?v=3cd739c";
+import { renderLimitSettings } from "./views/limitcfg.js?v=3cd739c";
+import { renderPolicy } from "./views/policy.js?v=3cd739c";
+import { renderSettle } from "./views/settle.js?v=3cd739c";
+import { renderBureau } from "./views/bureau.js?v=3cd739c";
+import { renderMaster } from "./views/master.js?v=3cd739c";
+import { initUploadQueue, resetUploadQueue } from "./uploadjob.js?v=3cd739c";
+import { loadMode } from "./period.js?v=3cd739c";
 
 const app = document.getElementById("app");
 let me = null;
@@ -45,7 +45,7 @@ export const NAV = {
     SETTLE_NAV,
   ],
   imc: [...REVIEWER_NAV, SETTLE_NAV, LIMIT_NAV, POLICY_NAV, BUREAU_NAV],
-  bureau_chief: REVIEWER_NAV,
+  intl_head: REVIEWER_NAV,
   division_head: REVIEWER_NAV,
   finance: [...REVIEWER_NAV, SETTLE_NAV, LIMIT_NAV, POLICY_NAV],
   admin: [...REVIEWER_NAV, SETTLE_NAV, LIMIT_NAV, POLICY_NAV, BUREAU_NAV],

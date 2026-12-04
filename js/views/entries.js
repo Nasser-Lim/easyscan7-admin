@@ -1,19 +1,19 @@
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=594d1e3";
+import { api } from "../api.js?v=3cd739c";
 import {
-  ACCOUNTS, ACTION_LABEL, BRANCH, DOC_TYPE, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
+  ACCOUNTS, ACTION_LABEL, BRANCH, DOC_TYPE, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=594d1e3";
+} from "../ui.js?v=3cd739c";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=594d1e3";
-import { aiGatePanel } from "../aigate.js?v=594d1e3";
-import { createPager } from "../pager.js?v=594d1e3";
-import { compactFlow, flowDiagram } from "../flow.js?v=594d1e3";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=594d1e3";
-import { refreshInboxBadge } from "./inbox.js?v=594d1e3";
-import { pageHeader } from "./shell.js?v=594d1e3";
+  savedDateRange, unitName } from "../period.js?v=3cd739c";
+import { aiGatePanel } from "../aigate.js?v=3cd739c";
+import { createPager } from "../pager.js?v=3cd739c";
+import { compactFlow, flowDiagram } from "../flow.js?v=3cd739c";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=3cd739c";
+import { refreshInboxBadge } from "./inbox.js?v=3cd739c";
+import { pageHeader } from "./shell.js?v=3cd739c";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_GROUPS = { writing: WRITING_STATUSES, review: IN_REVIEW };
@@ -243,7 +243,7 @@ export function renderEntries(el, { me, params, query }) {
               e.orderNumber ? `#${e.orderNumber}` : null].filter(Boolean).join(" · ");
             return h(
               "tr",
-              { class: `row-link${selected.has(e.id) ? " selected" : ""}`, onclick: () => open(e.id) },
+              { class: `row-link${selected.has(e.id) ? " selected" : ""}${e.amountEdit ? " amount-edited" : ""}`, onclick: () => open(e.id) },
               canWrite ? h("td", { class: "cell-check" }, selectOne(e)) : null,
               isStaff ? null : h("td", {}, BRANCH[e.branchId] || e.branchId),
               h("td", { class: "mono" }, dateText(e.txnDate), h("div", { class: "q-line" }, periodBadge(periodOfEntry(e), currentPeriod()))),
@@ -255,7 +255,8 @@ export function renderEntries(el, { me, params, query }) {
               ),
               h("td", {}, e.account || h("span", { class: "text-warn" }, "계정 미분류")),
               h("td", { class: "cell-sub" }, DOC_TYPE[e.docType] || e.docType || "—"),
-              h("td", { class: "num" }, h("span", { class: "strong" }, money(e.amount, e.currency)),
+              h("td", { class: "num" }, h("span", { class: "strong amount-value" }, money(e.amount, e.currency)),
+                e.amountEdit ? h("div", {}, amountEditNote(e)) : null,
                 e.ineligibleAmount > 0 ? h("div", { class: "cell-sub text-bad" }, `한도 초과 ${money(e.ineligibleAmount, e.currency)}`) : null),
               h("td", {}, statusChip(e.status), resubmittedBadge(e)),
               h("td", {}, compactFlow(e)),
@@ -683,7 +684,7 @@ function openReceiptPhoto(viewer, url, filename) {
 function canEdit(e, me) {
   if (me.role === "staff") return EDITABLE_STATUS.has(e.status);
   if (me.role === "finance" || me.role === "admin") return e.status === "finance_review"; // 최종 검토 중 정정
-  return false; // 보도BIZ팀·보도국장은 고치지 않고 반려한다
+  return false; // 보도BIZ팀·국제부장은 고치지 않고 반려한다
 }
 
 function detailForm(e, me, readOnly = false) {
@@ -775,13 +776,25 @@ function detailForm(e, me, readOnly = false) {
     banners.unshift(banner("bad", "alert", "반려됨 — 고쳐서 다시 제출하세요", e.returnedReason || "사유 없음"));
   if (IN_REVIEW.has(e.status) && !e.stage?.canAct)
     banners.push(banner("info", "info", STATUS[e.status].label, me.role === "staff" ? (e.status === "submitted" ? "보도BIZ팀이 아직 분류하기 전입니다. 아래 [제출 취소]로 되돌려 다시 고칠 수 있습니다." : "결재 진행 중입니다. 반려되면 다시 고칠 수 있습니다.") : "다른 단계의 결재를 기다리는 증빙입니다."));
+  if (e.canCancel)
+    banners.push(banner("info", "refresh", "내가 결재한 증빙", "다음 단계 담당자가 처리하기 전까지 아래 [내 결재 취소]로 되돌릴 수 있습니다. 반려와 달리 지국으로 돌아가지 않습니다."));
   if (e.status === "approved") banners.push(banner("ok", "check", "결재 완료", "재무팀 결재까지 끝난 증빙이라 수정할 수 없습니다."));
   if (e.status === "rejected") banners.push(banner("bad", "x", "불승인", "비적격 증빙으로 지급하지 않기로 결재되었습니다(한도에서도 빠짐)."));
+
+  // 금액은 경고·AI 판정이 길어져도 가려지지 않게 상세 맨 위에 둔다(2026-12-03 회의). 수정된 금액이면 AI 판독값·수정자를 함께
+  const ed = e.amountEdit;
+  const editor = ed ? (ed.via === "capture" ? "촬영앱에서 지국 담당자" : `${ROLE[ed.role] || ed.role || ""} ${ed.by || ""}`.trim()) : "";
+  const amountHead = h("div", { class: `detail-amount${ed ? " amount-edited" : ""}` },
+    h("span", { class: "detail-amount-label" }, `금액 (${cur})`),
+    h("strong", { class: "mono amount-value" }, money(e.amount, cur)),
+    ed ? h("span", { class: "detail-amount-edit" }, amountEditNote(e, { long: true }),
+      h("span", { class: "muted small" }, `${editor} 수정 · ${dateTime(ed.at)}`)) : null);
 
   const items = e.lineItems || [];
   const node = h(
     "div",
     { class: "detail-form" },
+    amountHead,
     flowDiagram(e),
     aiGatePanel(e.aiGate, me.role === "staff" ? "staff" : "reviewer"),
     banners.length ? h("div", { class: "banners" }, banners) : null,
@@ -919,7 +932,20 @@ function reviewFooter(e, form, { close, onChanged }) {
       const changes = form.editable ? form.diff() : {};
       if (Object.keys(changes).length) await api.patch(`/entries/${e.id}`, changes);
       const r = await api.post(`/entries/${e.id}/review`, { action, eligibility, comment, expectedStatus: e.status });
-      toast(`${eligibility ? confirmText : ACTION_LABEL[action]} — ${STATUS[r.status]?.label || r.status}`, action === "approve" ? "ok" : "warn");
+      // 잘못 누른 결재는 반려가 아니라 '내 결재 취소'로 바로 되돌린다(2026-12-03 회의)
+      const undoBtn = action === "return" ? null : h("button", { class: "btn btn-ghost btn-sm toast-undo", type: "button", onclick: async (ev) => {
+        ev.stopPropagation();
+        undoBtn.disabled = true;
+        try {
+          const c = await api.post(`/entries/${e.id}/cancel-review`, { comment: "결재 직후 취소" });
+          toast(`결재를 취소했습니다 — ${STATUS[c.status]?.label || c.status}`, "ok");
+          onChanged();
+        } catch (ex) {
+          toast(errorText(ex), "bad", 6000);
+        }
+      } }, "결재 취소");
+      toast(h("span", {}, `${eligibility ? confirmText : ACTION_LABEL[action]} — ${STATUS[r.status]?.label || r.status}`, undoBtn),
+        action === "approve" ? "ok" : "warn", undoBtn ? 9000 : undefined);
       onChanged();
       close(true);
     } catch (ex) {
@@ -941,7 +967,7 @@ function reviewFooter(e, form, { close, onChanged }) {
   if (e.status === "submitted") {
     right.push(
       btn("btn-ghost", "alert", "비적격 분류", () =>
-        send("approve", "비적격 분류", "보도국장 전결로 보냅니다.", { eligibility: "ineligible", reason: "비적격 사유" })),
+        send("approve", "비적격 분류", "국제부장 전결로 보냅니다.", { eligibility: "ineligible", reason: "비적격 사유" })),
       btn("btn-primary", "check", "적격 분류", () =>
         send("approve", "적격 분류", "재무팀 최종 검토로 보냅니다.", { eligibility: "eligible" }), e.ineligibleAmount > 0),
     );
@@ -985,7 +1011,7 @@ function withdrawFooter(e, { close, onChanged }) {
   return [h("span", { class: "muted small" }, filed ? "수정하려면 보관을 취소하세요" : "보도BIZ팀 결재 대기 중"), h("div", { class: "foot-right" }, h("button", { class: "btn btn-ghost", type: "button", onclick: () => close() }, "닫기"), btn)];
 }
 
-const CANCEL_LABEL = { submitted: "보도BIZ팀 분류", chief_review: "보도국장 전결", finance_review: "재무팀 최종 결재" };
+const CANCEL_LABEL = { submitted: "보도BIZ팀 분류", chief_review: "국제부장 전결", finance_review: "재무팀 최종 결재" };
 function cancelReviewFooter(e, { close, onChanged }) {
   const from = e.approvals[e.approvals.length - 1].from;
   const btn = h("button", { class: "btn btn-ghost btn-cancel-review", type: "button" }, icon("refresh"), h("span", {}, "내 결재 취소"));

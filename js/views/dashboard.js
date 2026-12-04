@@ -1,10 +1,10 @@
 // 본사 홈 — 시범 지국의 증빙 및 한도 현황.
-import { api } from "../api.js?v=594d1e3";
-import { branchFlag, branchIcon } from "../branchicons.js?v=594d1e3";
-import { compact, gauge, limitBar, toneOfPct } from "../charts.js?v=594d1e3";
-import { getPeriod, isDateRange, periodCaption, periodControls, savedDateRange } from "../period.js?v=594d1e3";
-import { ACCOUNTS, BRANCH, clear, errorText, h, icon, money, spinner } from "../ui.js?v=594d1e3";
-import { pageHeader } from "./shell.js?v=594d1e3";
+import { api } from "../api.js?v=3cd739c";
+import { branchFlag, branchIcon } from "../branchicons.js?v=3cd739c";
+import { compact, gauge, limitBar, toneOfPct } from "../charts.js?v=3cd739c";
+import { getPeriod, isDateRange, periodCaption, periodControls, savedDateRange } from "../period.js?v=3cd739c";
+import { ACCOUNTS, BRANCH, clear, errorText, h, icon, money, spinner } from "../ui.js?v=3cd739c";
+import { pageHeader } from "./shell.js?v=3cd739c";
 
 export const LIVE_BRANCHES = Object.keys(BRANCH);
 const PLANNED_BRANCHES = [["paris", "파리"], ["tokyo", "도쿄"], ["beijing", "베이징"]];
@@ -23,7 +23,7 @@ function draw(el, quarter) {
     pageHeader({
       crumbs: ["본사"],
       title: "홈",
-      desc: `${periodCaption(quarter)} 지국별 ${isDateRange(quarter) ? "사용액" : "한도 소진"}`,
+      desc: `${periodCaption(quarter)} 지국별 ${isDateRange(quarter) ? "사용액" : "한도 소진"} · 법인카드 사용분 미포함(참고용)`,
       actions: [periodControls(quarter, (next) => draw(el, next), { all: false }), h("button", { class: "btn btn-ghost", type: "button", onclick: again }, icon("refresh"), h("span", {}, "새로고침"))],
     }),
     grid,
