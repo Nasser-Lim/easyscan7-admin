@@ -1,9 +1,9 @@
 // 증빙 업로드 작업 — 화면(뷰)과 분리해 두어, 업로드 중·처리 후에 다른 메뉴로 갔다 와도 상태가 남는다.
 //  · 진행 중: 모달 프로그레스 바(파일 전송 → AI 인식 → 정리). 메뉴를 이동해도 모달과 처리는 계속된다.
 //  · 처리 결과: 업로드마다 '처리 결과' 기록으로 남는다(확인 절차 없음, 직접 지울 수 있음). 이 브라우저에 계정별로 최근 5회만 보관한다.
-// 증빙 자체는 서버가 업로드 즉시 '작성중'으로 저장한다 — 기록은 그 처리 결과를 다시 볼 수 있게 한 것이지 데이터 보관소가 아니다.
-import { api } from "./api.js?v=b8fd816";
-import { bytes, errorText, h, icon, toast } from "./ui.js?v=b8fd816";
+// 처리 기록은 작성중·검토 필요·보관 완료 상태를 함께 보여 준다.
+import { api } from "./api.js?v=594d1e3";
+import { bytes, errorText, h, icon, toast } from "./ui.js?v=594d1e3";
 
 const KEY = "es7.upload-history";
 const MAX_QUEUE = 5;
@@ -85,6 +85,7 @@ function slim(r) {
     merged: r.merged || [],
     skippedFiles: r.skippedFiles || [],
     ignored: r.ignored || [],
+    referenceFiles: (r.uploads || []).filter((upload) => upload.referenceOnly),
     // 묶음 단위 알림 중 증빙에 붙지 않는 것(인식 실패·쪽수 초과)만. 나머지는 증빙별 알림과 같다.
     notices: (r.notices || []).filter((n) => n && typeof n === "object" && ["PAGE_FAILED", "PAGES_TRUNCATED"].includes(n.code)),
   };
@@ -130,7 +131,7 @@ function openModal() {
     fill.style.width = `${p}%`;
     pct.textContent = `${p}%`;
     bar.setAttribute("aria-valuenow", String(p));
-    stage.textContent = !job ? "증빙을 정리하는 중…" : job.stage === "send" ? "파일을 서버로 보내는 중…" : "AI 가 영수증을 읽고 증빙으로 나누는 중…";
+    stage.textContent = !job || job.stage === "done" ? "증빙을 정리하는 중…" : job.stage === "send" ? "파일을 서버로 보내는 중…" : "AI 가 영수증을 읽고 증빙으로 나누는 중…";
     const cur = job ? job.stage : "done";
     const idx = STEPS.findIndex(([k]) => k === cur);
     [...steps.children].forEach((li, i) => {
@@ -180,7 +181,7 @@ export async function startUpload(files, account, quarter = "auto") {
       onUpload: (loaded, all) => job && (job.sent = all ? loaded / all : 1),
       onSent: () => {
         if (!job) return;
-        job.stage = "ai";
+        job.stage = account === "급여조정표" ? "done" : "ai";
         job.sent = 1;
         job.aiStart = Date.now();
       },
@@ -188,8 +189,13 @@ export async function startUpload(files, account, quarter = "auto") {
     job = null;
     queue = [{ id: `${Date.now()}`, at: Date.now(), account, quarter, fileCount: files.length, result: slim(r) }, ...queue].slice(0, MAX_QUEUE);
     modal.close();
-    const n = (r.entries || []).length;
-    toast(n ? `증빙 ${n}건을 등록했습니다 — 처리 결과는 아래 기록에 남았습니다` : "새로 등록된 증빙이 없습니다", n ? "ok" : "info");
+    const entries = r.entries || [];
+    const filed = entries.filter((entry) => entry.status === "filed").length;
+    const flagged = entries.filter((entry) => entry.status === "flagged").length;
+    const refs = (r.uploads || []).filter((upload) => upload.referenceOnly).length;
+    const message = [filed && `자동 보관 ${filed}건`, flagged && `검토 필요 ${flagged}건`,
+      entries.length > filed + flagged && `작성중 ${entries.length - filed - flagged}건`, refs && `참고 자료 ${refs}개 보관`].filter(Boolean);
+    toast(message.join(" · ") || "새로 등록된 증빙이 없습니다", flagged ? "warn" : message.length ? "ok" : "info");
     emit("done");
     return true;
   } catch (e) {

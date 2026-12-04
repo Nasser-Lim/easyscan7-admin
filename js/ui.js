@@ -116,7 +116,7 @@ export const STATUS = {
   finance_review: { label: "재무팀 결재중", cls: "chip-info" },
   approved: { label: "결재 완료", cls: "chip-ok" },
   rejected: { label: "보도국장 불승인", cls: "chip-bad" },
-  filed: { label: "제출 완료(보관)", cls: "chip-ok" },
+  filed: { label: "보관 완료", cls: "chip-ok" },
   deleted: { label: "삭제됨", cls: "chip-muted" },
 };
 // 상태 묶음 — 백엔드 services/workflow.py 와 같은 규칙
@@ -163,6 +163,8 @@ export const NOTICE = {
   SAME_ORDER_MERGED: ["같은 주문 병합", "warn"],
   ORPHAN_CONTINUATION: ["앞 문서 없음", "warn"],
   ORDER_EXISTS: ["주문번호 중복", "warn"],
+  ACCOUNT_DUPLICATE: ["다른 계정에 중복", "warn"],
+  INCOMPLETE_FILE: ["읽지 못한 페이지", "warn"],
   DATE_OUT_OF_PERIOD: ["기간 밖 날짜", "warn"],
   QUARTER_OUTLIER: ["분기 확인", "warn"],
   PAGE_IGNORED: ["제외된 페이지", "neutral"],

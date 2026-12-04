@@ -1,20 +1,20 @@
 // 증빙 업로드 — PDF·스크린샷 여러 개를 한 번에 올리면 AI 가 증빙으로 나눈다(POST /intake).
 // 적용 분기를 직접 고르거나 사용일로 자동 결정한다. 업로드 진행·처리 결과 보관은 uploadjob.js 가 맡는다.
 import {
-  DOC_TYPE, accountSelect, bytes, chip, clear, currentQuarter, field, h, icon, money, noticeParts,
+  DOC_TYPE, accountSelect, bytes, chip, clear, currentQuarter, errorText, field, h, icon, money, noticeParts,
   quarterLabel, select, statusChip, tip, toast,
-} from "../ui.js?v=b8fd816";
-import { aiGateMark } from "../aigate.js?v=b8fd816";
-import { api } from "../api.js?v=b8fd816";
-import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=b8fd816";
-import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=b8fd816";
-import { limitsCard } from "./limits.js?v=b8fd816";
-import { pageHeader } from "./shell.js?v=b8fd816";
+} from "../ui.js?v=594d1e3";
+import { aiGateMark } from "../aigate.js?v=594d1e3";
+import { api } from "../api.js?v=594d1e3";
+import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=594d1e3";
+import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=594d1e3";
+import { limitsCard } from "./limits.js?v=594d1e3";
+import { pageHeader } from "./shell.js?v=594d1e3";
 
 const MAX_FILES = 20;
 const MAX_BYTES = 20 * 1024 * 1024;
 const TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic"];
-const SKIP_REASON = { unsupported: "형식 미지원", too_large: "용량 초과", duplicate_file: "이미 올린 파일", duplicate_in_batch: "중복 선택" };
+const SKIP_REASON = { unsupported: "형식 미지원", too_large: "용량 초과", duplicate_file: "이미 올린 파일", duplicate_in_batch: "중복 선택", storage_failed: "저장 실패" };
 
 export function renderUpload(el, { me, go }) {
   let files = [];
@@ -24,7 +24,8 @@ export function renderUpload(el, { me, go }) {
     ...periodOptions(4, "quarter").map((q) => [q, quarterLabel(q)])], "auto", { "aria-label": "적용 분기" });
   const input = h("input", { type: "file", multiple: true, accept: ".pdf,.jpg,.jpeg,.png,.webp,.heic,application/pdf,image/*", class: "sr-only" });
   const list = h("div", { class: "file-list" });
-  const submit = h("button", { class: "btn btn-primary btn-lg", type: "button", disabled: true }, icon("upload"), h("span", {}, "업로드·AI 판독"));
+  const uploadLabel = h("span", {}, "업로드·AI 판독");
+  const submit = h("button", { class: "btn btn-primary btn-lg", type: "button", disabled: true }, icon("upload"), uploadLabel);
   const summary = h("div", { class: "upload-summary muted" });
   const queueSlot = h("div", { class: "stack" });
   const limitsSlot = h("div", {});
@@ -98,6 +99,7 @@ export function renderUpload(el, { me, go }) {
     const total = files.reduce((a, f) => a + f.size, 0);
     summary.textContent = files.length ? `${files.length}개 파일 · ${bytes(total)}` : "선택한 파일이 없습니다";
     submit.disabled = busy || !files.length || !account.value;
+    uploadLabel.textContent = account.value === "급여조정표" ? "참고 자료 업로드" : "업로드·AI 판독";
     account.disabled = busy;
     appliedQuarter.disabled = busy;
   }
@@ -156,7 +158,7 @@ export function renderUpload(el, { me, go }) {
   el.append(
     pageHeader({
       title: "증빙 업로드",
-      help: "촬영 영수증은 촬영앱을 쓰세요.\n세 계정(취재비·경상비·차량유지비) 밖의 영수증도 모두 올립니다 — 결재 없이 '보관'되고 정산서에 계정별로 합산됩니다.",
+      help: "비결재 증빙은 판독 후 자동 보관됩니다. 검토가 필요한 건은 처리 결과에서 확인하세요.",
     }),
     h(
       "div",
@@ -169,7 +171,7 @@ export function renderUpload(el, { me, go }) {
           { class: "card" },
           h("div", { class: "card-head" }, h("div", { class: "card-title with-symbol" }, icon("sliders"), "정산 구분")),
           h("div", { class: "form-row" },
-            field(h("span", {}, "증빙 유형", tip("같은 유형의 파일을 한 번에 올려 주세요.\n기타 계정은 결재 없이 보관됩니다.")), account),
+            field(h("span", {}, "증빙 유형", tip("같은 유형의 파일을 한 번에 올려 주세요. 급여조정표는 참고 자료로 보관됩니다.")), account),
             field(h("span", {}, "적용 분기", tip("직접 고른 분기는 이번 업로드에서 새로 등록되는 증빙에 적용됩니다. 자동으로 두면 각 영수증의 사용일을 따릅니다.")), appliedQuarter)),
         ),
         h(
@@ -202,7 +204,7 @@ function tipsCard() {
       { class: "upload-guide" },
       li("file", "같은 주문은 한 번에", "주문 내역·결제 확인·배송 안내를 함께 올리면 한 건으로 묶입니다."),
       li("check", "중복 증빙은 자동 병합", "주문번호·금액이 같으면 기존 증빙에 합치고 알려 드립니다."),
-      li("send", "판독 결과 확인 후 제출", "업로드만 하면 작성중 상태로 저장됩니다."),
+      li("send", "결재 대상은 확인 후 제출", "비결재 증빙은 자동 보관되며, 검토 필요 건만 직접 확인합니다."),
       li("sliders", "한도 초과분은 비적격", "제출은 가능합니다. 지국 통화와 다른 영수증은 한도 판정에서 제외됩니다."),
       li("shield", "정책 위반 건은 소명 후 제출", "소명 없이 제출하면 자동 반려됩니다."),
     ),
@@ -219,12 +221,19 @@ function whenText(at) {
 function batchView(b, go, live) {
   const r = b.result;
   const cur = r.entries.find((e) => e.currency)?.currency || "USD";
+  const currentStatus = (entry) => live ? live[entry.entryId]?.status : entry.status;
+  const filed = r.entries.filter((entry) => currentStatus(entry) === "filed").length;
+  const flagged = r.entries.filter((entry) => currentStatus(entry) === "flagged").length;
+  const references = r.referenceFiles || [];
   const parts = [];
   parts.push(
     h(
       "div",
       { class: "result-stats" },
       stat("등록된 증빙", r.entries.length, "ok"),
+      filed ? stat("보관 완료", filed, "ok") : null,
+      flagged ? stat("검토 필요", flagged, "warn") : null,
+      references.length ? stat("참고 자료", references.length, "ok") : null,
       stat("기존 증빙에 병합", r.merged.length, r.merged.length ? "info" : "neutral"),
       stat("건너뛴 파일", r.skippedFiles.length, r.skippedFiles.length ? "warn" : "neutral"),
       stat("제외된 쪽", r.ignored.length, "neutral"),
@@ -272,6 +281,18 @@ function batchView(b, go, live) {
   }
 
   const notes = [];
+  for (const file of references) {
+    notes.push(note("info", "참고 자료", file.fileName, async () => {
+      try {
+        const blob = await api.blob(`/uploads/${encodeURIComponent(file.uploadId)}/file`);
+        const href = URL.createObjectURL(blob);
+        h("a", { href, download: file.fileName }).click();
+        setTimeout(() => URL.revokeObjectURL(href), 1000);
+      } catch (error) {
+        toast(errorText(error), "bad");
+      }
+    }));
+  }
   const qs = [...new Set(r.entries.map((e) => periodOfEntry(e)))].filter(Boolean).sort();
   if (b.quarter && b.quarter !== "auto" && r.entries.length)
     notes.push(note("info", "적용 분기", `${quarterLabel(b.quarter)} · ${r.entries.length}건`));

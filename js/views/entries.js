@@ -1,19 +1,19 @@
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=b8fd816";
+import { api } from "../api.js?v=594d1e3";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, DOC_TYPE, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=b8fd816";
+} from "../ui.js?v=594d1e3";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=b8fd816";
-import { aiGatePanel } from "../aigate.js?v=b8fd816";
-import { createPager } from "../pager.js?v=b8fd816";
-import { compactFlow, flowDiagram } from "../flow.js?v=b8fd816";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=b8fd816";
-import { refreshInboxBadge } from "./inbox.js?v=b8fd816";
-import { pageHeader } from "./shell.js?v=b8fd816";
+  savedDateRange, unitName } from "../period.js?v=594d1e3";
+import { aiGatePanel } from "../aigate.js?v=594d1e3";
+import { createPager } from "../pager.js?v=594d1e3";
+import { compactFlow, flowDiagram } from "../flow.js?v=594d1e3";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=594d1e3";
+import { refreshInboxBadge } from "./inbox.js?v=594d1e3";
+import { pageHeader } from "./shell.js?v=594d1e3";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_GROUPS = { writing: WRITING_STATUSES, review: IN_REVIEW };
@@ -93,7 +93,7 @@ export function renderEntries(el, { me, params, query }) {
       title: isStaff ? "증빙 조회" : "전체 증빙",
       help: source === "cloud" ? "운영 클라우드에 저장된 증빙과 결재 진행 상황을 조회합니다."
         : isStaff
-        ? "AI 가 읽은 내용을 원본과 대조해 고치고 제출합니다.\n결재 대상(세 계정)은 결재선으로, 기타 계정은 '보관'으로 제출됩니다.\n여기서 '결재'는 이 시스템 안의 결재이며 ERP 전표 결재와 별개입니다."
+        ? "결재 대상 증빙은 원본과 대조해 제출하세요.\n비결재 증빙은 자동 보관되며, 검토가 필요한 건만 열어 확인하세요."
         : "전 지국 증빙과 결재 진행 상황입니다.\n여기서 '결재'는 이 시스템 안의 결재이며 ERP 전표 결재와 별개입니다.",
       actions: [refreshBtn, canWrite ? h("a", { class: "btn btn-primary", href: "#/upload" }, icon("upload"), h("span", {}, "증빙 업로드")) : null],
     }),
@@ -390,6 +390,13 @@ export function renderEntries(el, { me, params, query }) {
   }
 
   async function bulkSubmit(picked) {
+    const eligible = picked.filter((e) => !e.sampleBatch && (isCoreAccount(e.account) || e.status !== "flagged"));
+    const excluded = picked.length - eligible.length;
+    if (!eligible.length) {
+      toast("비결재 검토 건은 상세에서 원본을 확인해 주세요. 검수 표본은 지급 대상에서 제외됩니다.", "warn");
+      return;
+    }
+    picked = eligible;
     const missing = picked.filter((e) => e.account === "취재비" && !(e.memo || "").trim());
     if (missing.length) {
       toast(`취재비 증빙 ${missing.length}건에 적요가 없습니다. 적요를 입력한 뒤 제출하세요.`, "warn", 5000);
@@ -401,7 +408,8 @@ export function renderEntries(el, { me, params, query }) {
       message: h("div", {},
         submitCheck(picked.slice(0, 6).map((e) => ({ amount: money(e.amount, e.currency), merchant: e.merchantKo || e.merchant, date: e.txnDate, account: e.account }))),
         picked.length > 6 ? h("p", { class: "muted small" }, `외 ${picked.length - 6}건`) : null,
-        flagged ? h("p", { class: "text-warn" }, `검토 필요 ${flagged}건 포함`) : null),
+        flagged ? h("p", { class: "text-warn" }, `검토 필요 ${flagged}건 포함`) : null,
+        excluded ? h("p", { class: "muted small" }, `건별 확인 대상·검수 표본 ${excluded}건 제외`) : null),
       confirm: "제출",
     });
     if (!ok) return;
@@ -755,6 +763,7 @@ function detailForm(e, me, readOnly = false) {
   const mark = (k, el) => (lowConf(k) ? h("div", { class: "lowconf" }, el, h("span", { class: "lowconf-tag", title: `AI 신뢰도 ${Math.round(confOf(k) * 100)}%` }, "확인")) : el);
 
   const banners = [];
+  if (e.sampleBatch) banners.push(banner("info", "file", "검수 표본", "정산 지급 합계에서 제외됩니다."));
   if (e.ineligibleAmount > 0)
     banners.push(banner("bad", "alert", "한도 초과 — 비적격", `분기 한도를 넘어 ${money(e.ineligibleAmount, cur)} 가 비적격 처리되었습니다(적격 ${money(e.eligibleAmount, cur)}). 제출은 가능합니다.`));
   for (const f of (e.flags || []).filter((x) => x.ruleId !== "ai-policy")) banners.push(banner(f.severity === "error" ? "bad" : "warn", "alert", f.severity === "error" ? "검증 오류" : "검토 필요", f.message));
@@ -788,7 +797,7 @@ function detailForm(e, me, readOnly = false) {
       field("가맹점 (한글)", inputs.merchantKo),
       h("label", { class: "field span-2" }, h("span", { class: "field-label field-label-memo" }, "적요", memoTip), inputs.memo, memoHint),
     ),
-    reportFields ? h("details", { class: "entry-report-fields" },
+    reportFields ? h("details", { class: "entry-report-fields", open: Boolean(paymentConfirmed) },
       h("summary", { class: "section-label" }, "정산내역서 항목"),
       h("div", { class: "form-grid" },
         field("지급대상", reportFields.payee), field("사용기간", reportFields.service_period),
@@ -951,18 +960,21 @@ function banner(tone, ic, title, text) {
 }
 
 function withdrawFooter(e, { close, onChanged }) {
-  const btn = h("button", { class: "btn btn-ghost", type: "button" }, icon("refresh"), h("span", {}, "제출 취소"));
+  const filed = e.status === "filed";
+  const label = filed ? "보관 취소" : "제출 취소";
+  const btn = h("button", { class: "btn btn-ghost", type: "button" }, icon("refresh"), h("span", {}, label));
   btn.addEventListener("click", async () => {
     const ok = await confirmDialog({
-      title: "제출 취소",
-      message: h("div", {}, h("p", {}, "제출을 취소하면 '지국 작성중'으로 돌아가 다시 수정할 수 있습니다. 고친 뒤 다시 제출하세요."), h("p", { class: "muted small" }, "보도BIZ팀이 이미 분류했다면 취소되지 않습니다.")),
-      confirm: "제출 취소",
+      title: label,
+      message: filed ? "보관을 취소하면 정산 합계에서 빠지고 다시 수정할 수 있습니다."
+        : "제출을 취소하면 작성중으로 돌아갑니다. 보도BIZ팀이 분류하기 전까지 취소할 수 있습니다.",
+      confirm: label,
     });
     if (!ok) return;
     btn.disabled = true;
     try {
       await api.post(`/entries/${e.id}/withdraw`);
-      toast("제출을 취소했습니다 — 지국 작성중으로 돌아갔습니다", "ok");
+      toast(filed ? "보관을 취소했습니다" : "제출을 취소했습니다", "ok");
       onChanged();
       close(true);
     } catch (ex) {
@@ -970,7 +982,7 @@ function withdrawFooter(e, { close, onChanged }) {
       btn.disabled = false;
     }
   });
-  return [h("span", { class: "muted small" }, "보도BIZ팀 결재 대기 중 — 취소하면 다시 수정할 수 있습니다"), h("div", { class: "foot-right" }, h("button", { class: "btn btn-ghost", type: "button", onclick: () => close() }, "닫기"), btn)];
+  return [h("span", { class: "muted small" }, filed ? "수정하려면 보관을 취소하세요" : "보도BIZ팀 결재 대기 중"), h("div", { class: "foot-right" }, h("button", { class: "btn btn-ghost", type: "button", onclick: () => close() }, "닫기"), btn)];
 }
 
 const CANCEL_LABEL = { submitted: "보도BIZ팀 분류", chief_review: "보도국장 전결", finance_review: "재무팀 최종 결재" };
@@ -1006,7 +1018,7 @@ function footer(e, form, { me, close, onChanged, reopen }) {
     if (e.canCancel) return cancelReviewFooter(e, { close, onChanged });
     // 보도BIZ팀이 아직 분류하지 않은 증빙은 지국 담당자가 제출을 취소하고 다시 고칠 수 있다
     if ((e.status === "submitted" || e.status === "filed") && me.role === "staff") return withdrawFooter(e, { close, onChanged });
-    const canSplit = ["imc", "finance", "admin"].includes(me.role) && EDITABLE_STATUS.has(e.status) && !e.splitFrom && e.amount > 0.01;
+    const canSplit = ["imc", "finance", "admin"].includes(me.role) && EDITABLE_STATUS.has(e.status) && !e.sampleBatch && !e.paymentPending && !e.splitFrom && e.amount > 0.01;
     return [canSplit ? h("button", { class: "btn btn-ghost", type: "button",
       onclick: () => splitEvidence(e, close, onChanged) }, "다른 계정으로 분할") : h("span", { class: "muted small" }, "읽기 전용"),
       h("button", { class: "btn btn-ghost", type: "button", onclick: () => close() }, "닫기")];
@@ -1014,9 +1026,10 @@ function footer(e, form, { me, close, onChanged, reopen }) {
 
   const saveBtn = h("button", { class: "btn btn-ghost", type: "button" }, icon("check"), h("span", {}, "저장"));
   const core = () => isCoreAccount(form.inputs.account.value);
-  const submitLabel = h("span", {}, core() ? "보도BIZ팀에 제출" : "제출(보관)");
-  const submitBtn = h("button", { class: "btn btn-primary", type: "button", title: "기타 계정은 결재 없이 보관됩니다" }, icon("send"), submitLabel);
-  form.inputs.account.addEventListener("change", () => (submitLabel.textContent = core() ? "보도BIZ팀에 제출" : "제출(보관)"));
+  const submitTitle = () => core() ? "보도BIZ팀에 제출" : "원본 확인 후 보관";
+  const submitLabel = h("span", {}, submitTitle());
+  const submitBtn = h("button", { class: "btn btn-primary", type: "button" }, icon("check"), submitLabel);
+  form.inputs.account.addEventListener("change", () => (submitLabel.textContent = submitTitle()));
   const delBtn = h("button", { class: "btn btn-danger-ghost", type: "button" }, icon("trash"), h("span", {}, "삭제"));
   const lock = (v) => [saveBtn, submitBtn, delBtn].forEach((b) => (b.disabled = v));
 
@@ -1061,11 +1074,11 @@ function footer(e, form, { me, close, onChanged, reopen }) {
       return;
     }
     const ok = await confirmDialog({
-      title: core() ? "보도BIZ팀에 제출" : "제출(보관)",
+      title: submitTitle(),
       message: h("div", {},
         submitCheck([{ amount: money(form.inputs.amount.value === "" ? null : Number(form.inputs.amount.value), e.currency), merchant: form.inputs.merchantKo.value || form.inputs.merchant.value, date: form.inputs.txnDate.value, account: form.inputs.account.value }]),
-        e.status === "flagged" ? h("p", { class: "text-warn" }, "검토 필요 항목이 남아 있습니다.") : null),
-      confirm: core() ? "보도BIZ팀에 제출" : "제출",
+        e.status === "flagged" ? h("p", { class: "text-warn" }, core() ? "검토 필요 항목이 남아 있습니다." : "원본과 검토 사항을 확인한 뒤 보관해 주세요.") : null),
+      confirm: core() ? "보도BIZ팀에 제출" : "확인하고 보관",
     });
     if (!ok) return;
     // AI 가 이미 정책 위반으로 판정했고 판정에 쓰인 내용을 고치지 않았다면, 소명 없이는 자동 반려된다 → 미리 소명을 받는다
@@ -1086,7 +1099,8 @@ function footer(e, form, { me, close, onChanged, reopen }) {
     lock(true);
     try {
       await save();
-      const r = await api.post(`/entries/${e.id}/submit`, justification ? { justification } : {});
+      const body = core() ? (justification ? { justification } : {}) : { reviewed: true };
+      const r = await api.post(`/entries/${e.id}/submit`, body);
       if (r.status === "returned") {
         toast(r.message || "AI 1차 검증에서 정책 위반으로 자동 반려되었습니다.", "warn", 8000);
         onChanged();
@@ -1094,7 +1108,7 @@ function footer(e, form, { me, close, onChanged, reopen }) {
         reopen(); // 반려 사유와 AI 판정을 바로 보여 준다
         return;
       }
-      toast(r.status === "filed" ? "보관으로 제출했습니다" : justification ? "소명과 함께 보도BIZ팀에 제출했습니다" : "보도BIZ팀에 제출했습니다", "ok");
+      toast(r.status === "filed" ? "보관했습니다" : justification ? "소명과 함께 보도BIZ팀에 제출했습니다" : "보도BIZ팀에 제출했습니다", "ok");
       onChanged();
       close(true);
     } catch (ex) {
@@ -1118,7 +1132,7 @@ function footer(e, form, { me, close, onChanged, reopen }) {
     }
   });
 
-  return [delBtn, h("div", { class: "foot-right" }, saveBtn, submitBtn)];
+  return [delBtn, h("div", { class: "foot-right" }, saveBtn, e.sampleBatch ? null : submitBtn)];
 }
 
 async function splitEvidence(entry, close, onChanged) {
