@@ -1,16 +1,16 @@
 // 결재함 — 내 역할이 처리할 단계의 증빙(전 지국). 건별 또는 선택한 여러 건을 결재한다.
-import { api } from "../api.js?v=5dfa66e";
+import { api } from "../api.js?v=e21fe5f";
 import {
   BRANCH, ELIGIBILITY, personText, REVIEW_OUTCOME, ROLE, amountEditNote, chip, clear, confirmDialog, dateText, dateTime, displayTeamName, empty, errorText, h, icon, metricTile, mobileDisclosure, mobileReceiptCard, money,
   promptDialog, quarterLabel, resubmittedBadge, select, spinner, statusChip, toast,
-} from "../ui.js?v=5dfa66e";
-import { isPeriodOf, periodOfEntry, periodControls, savedDateRange, unitName } from "../period.js?v=5dfa66e";
-import { aiGateMark } from "../aigate.js?v=5dfa66e";
-import { compactFlow } from "../flow.js?v=5dfa66e";
-import { createPager } from "../pager.js?v=5dfa66e";
-import { openDrawer, personCell } from "./entries.js?v=5dfa66e";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=5dfa66e";
-import { pageHeader, setNavBadge } from "./shell.js?v=5dfa66e";
+} from "../ui.js?v=e21fe5f";
+import { isPeriodOf, periodOfEntry, periodControls, savedDateRange, unitName } from "../period.js?v=e21fe5f";
+import { aiGateMark } from "../aigate.js?v=e21fe5f";
+import { compactFlow } from "../flow.js?v=e21fe5f";
+import { createPager } from "../pager.js?v=e21fe5f";
+import { openDrawer, personCell } from "./entries.js?v=e21fe5f";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=e21fe5f";
+import { pageHeader, setNavBadge } from "./shell.js?v=e21fe5f";
 
 const ROLE_GUIDE = {
   imc: "제출된 증빙을 원본과 대조해 적격 / 비적격으로 분류합니다. 적격은 재무팀으로, 비적격(사유 필수)은 국제부장 전결로 올라갑니다.",
@@ -86,7 +86,7 @@ export async function refreshInboxBadge(me) {
 let branchFilter = "all";
 let personFilter = "";
 let periodFilter = "";
-let queueOrder = "wait";
+let queueOrder = "latest"; // 기본: 사용일 최신순
 
 export function renderInbox(el, { me }) {
   let rows = [];
@@ -109,7 +109,7 @@ export function renderInbox(el, { me }) {
   const tableWrap = h("div", { class: "table-wrap" }, h("div", { class: "card-loading" }, spinner()));
   const pagerBox = h("div", {});
   const pager = createPager("inbox", () => paint());
-  const order = select([["wait", "오래된 순"], ["amount", "금액 큰 순"], ["reasons", "사유 있는 순"]],
+  const order = select([["latest", "최신순(사용일)"], ["wait", "오래된 순"], ["amount", "금액 큰 순"], ["reasons", "사유 있는 순"]],
     queueOrder, { class: "input input-sm", "aria-label": "결재함 정렬" });
   order.addEventListener("change", () => { queueOrder = order.value; pager.reset(); paint(); });
   periodFilter = savedDateRange() || (isPeriodOf(periodFilter) ? periodFilter : "");
@@ -168,6 +168,8 @@ export function renderInbox(el, { me }) {
 
   function paint() {
     const list = rows.filter((e) => matchesPerson(e, { branch: branchFilter, person: personFilter }));
+    // 사용일이 같으면 늦게 올라온 것이 위. 사용일 없는 증빙은 맨 아래
+    if (queueOrder === "latest") list.sort((a, b) => String(b.txnDate || "").localeCompare(String(a.txnDate || "")) || String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
     if (queueOrder === "amount") list.sort((a, b) => String(a.currency).localeCompare(String(b.currency)) || (b.amount || 0) - (a.amount || 0));
     if (queueOrder === "reasons") list.sort((a, b) => reasonParts(b).length - reasonParts(a).length);
     const cur = list.find((e) => e.currency)?.currency || "USD";

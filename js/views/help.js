@@ -1,8 +1,8 @@
 // 도움말 — 결재 흐름, 역할별 안내, 자주 묻는 질문, 현재 AI 적격 정책.
-import { api } from "../api.js?v=5dfa66e";
-import { ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL, ROLE, chip, clear, dateTime, displayTeamName, h, icon, spinner, policyVer } from "../ui.js?v=5dfa66e";
-import { BUILD, VERSION } from "../version.js?v=5dfa66e";
-import { pageHeader } from "./shell.js?v=5dfa66e";
+import { api } from "../api.js?v=e21fe5f";
+import { ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL, ROLE, chip, clear, dateTime, displayTeamName, h, icon, spinner, policyVer } from "../ui.js?v=e21fe5f";
+import { BUILD, VERSION } from "../version.js?v=e21fe5f";
+import { pageHeader } from "./shell.js?v=e21fe5f";
 
 // ── 역할 → 다이어그램 레인 ──
 const LANES = [
