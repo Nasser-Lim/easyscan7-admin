@@ -1,6 +1,6 @@
-import { health, login, setEmulatorPassword } from "../api.js?v=757e8d9";
-import { field, h, icon, toast } from "../ui.js?v=757e8d9";
-import { BUILD, VERSION } from "../version.js?v=757e8d9";
+import { health, login, setEmulatorPassword } from "../api.js?v=5dfa66e";
+import { field, h, icon, toast } from "../ui.js?v=5dfa66e";
+import { BUILD, VERSION } from "../version.js?v=5dfa66e";
 
 export function renderLogin(root, onSuccess) {
   const code = window.ES7_CONFIG.firebase.emulator && location.hash.startsWith("#/setup?")

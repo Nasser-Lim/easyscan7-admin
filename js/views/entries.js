@@ -1,21 +1,21 @@
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=757e8d9";
+import { api } from "../api.js?v=5dfa66e";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=757e8d9";
+} from "../ui.js?v=5dfa66e";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=757e8d9";
-import { aiGatePanel } from "../aigate.js?v=757e8d9";
-import { branchFlag } from "../branchicons.js?v=757e8d9";
-import { branchPersonFilters } from "../personfilter.js?v=757e8d9";
-import { createPager } from "../pager.js?v=757e8d9";
-import { compactFlow, flowDiagram } from "../flow.js?v=757e8d9";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=757e8d9";
-import { refreshInboxBadge } from "./inbox.js?v=757e8d9";
-import { pageHeader } from "./shell.js?v=757e8d9";
+  savedDateRange, unitName } from "../period.js?v=5dfa66e";
+import { aiGatePanel } from "../aigate.js?v=5dfa66e";
+import { branchFlag } from "../branchicons.js?v=5dfa66e";
+import { branchPersonFilters } from "../personfilter.js?v=5dfa66e";
+import { createPager } from "../pager.js?v=5dfa66e";
+import { compactFlow, flowDiagram } from "../flow.js?v=5dfa66e";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=5dfa66e";
+import { refreshInboxBadge } from "./inbox.js?v=5dfa66e";
+import { pageHeader } from "./shell.js?v=5dfa66e";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_GROUPS = { writing: WRITING_STATUSES, review: IN_REVIEW };
@@ -262,17 +262,17 @@ export function renderEntries(el, { me, params, query }) {
               h(
                 "td",
                 { class: "cell-merchant" },
-                h("div", { class: "cell-main" }, e.merchantKo || e.merchant || "—", notes ? h("span", { class: "dot-note", title: `알림 ${notes}건` }) : null),
-                merchantMeta ? h("div", { class: "cell-sub" }, merchantMeta) : null,
+                h("div", { class: "cell-main", title: e.merchantKo || e.merchant || null }, e.merchantKo || e.merchant || "—", notes ? h("span", { class: "dot-note", title: `알림 ${notes}건` }) : null),
+                merchantMeta ? h("div", { class: "cell-sub", title: merchantMeta }, merchantMeta) : null,
               ),
-              h("td", {}, e.account || h("span", { class: "text-warn" }, "계정 미분류")),
-              h("td", { class: "cell-sub" }, DOC_TYPE[e.docType] || e.docType || "—"),
+              h("td", {}, e.account ? h("span", { class: "clip clip-account", title: e.account }, e.account) : h("span", { class: "text-warn" }, "계정 미분류")),
+              h("td", { class: "cell-sub" }, h("span", { class: "clip clip-doc", title: DOC_TYPE[e.docType] || e.docType || null }, DOC_TYPE[e.docType] || e.docType || "—")),
               h("td", { class: "num" }, h("span", { class: "strong amount-value" }, money(e.amount, e.currency)),
                 e.amountEdit ? h("div", {}, amountEditNote(e)) : null,
                 e.ineligibleAmount > 0 ? h("div", { class: "cell-sub text-bad" }, `한도 초과 ${money(e.ineligibleAmount, e.currency)}`) : null),
               h("td", {}, statusChip(e.status), resubmittedBadge(e)),
               h("td", {}, compactFlow(e)),
-              h("td", { class: "cell-sub mono" }, dateTime(e.createdAt)),
+              h("td", { class: "cell-sub mono", title: dateTime(e.createdAt) }, dateTime(e.createdAt).slice(5)),
               canWrite ? h("td", { class: "cell-del" }, EDITABLE_STATUS.has(e.status) ? rowDelete(e) : null) : null,
             );
           }),

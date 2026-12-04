@@ -1,8 +1,9 @@
 // 앱 셸 — 상단 헤더(SBS EASY SCAN 로고), 왼쪽 메뉴, 본문.
-import { logout } from "../api.js?v=757e8d9";
-import { ACCT, BRANCH, ROLE, h, icon, tip } from "../ui.js?v=757e8d9";
-import { BUILD, VERSION } from "../version.js?v=757e8d9";
+import { logout } from "../api.js?v=5dfa66e";
+import { ACCT, BRANCH, ROLE, h, icon, tip } from "../ui.js?v=5dfa66e";
+import { BUILD, VERSION } from "../version.js?v=5dfa66e";
 
+const NAV_KEY = "es7.navCollapsed";
 let navLinks = [];
 let activeIcon = "home";
 let mobileMore;
@@ -36,9 +37,12 @@ export function renderShell(root, me, nav) {
     ),
   );
 
-  const workLinks = nav.map((n) => h("a", { class: "nav-link", href: `#/${n.route}`, dataset: { route: n.route, icon: n.icon } }, icon(n.icon), h("span", {}, n.label)));
-  const accountLink = h("a", { class: "nav-link", href: "#/account", dataset: { route: "account", icon: "user" } }, icon("user"), h("span", {}, "내 계정"));
-  const helpLink = h("a", { class: "nav-link", href: "#/help", dataset: { route: "help", icon: "info" } }, icon("info"), h("span", {}, "도움말"));
+  // 접힌 메뉴에서는 글자가 숨으므로 title 로 이름을 보여 준다
+  const navLink = (route, iconName, label) => h("a", { class: "nav-link", href: `#/${route}`, title: label, dataset: { route, icon: iconName } },
+    icon(iconName), h("span", { class: "nav-label" }, label));
+  const workLinks = nav.map((n) => navLink(n.route, n.icon, n.label));
+  const accountLink = navLink("account", "user", "내 계정");
+  const helpLink = navLink("help", "info", "도움말");
   const shortLabels = { upload: "업로드", entries: "증빙", settle: "정산", policy: "AI 정책" };
   const mobileLink = (item, short = false) => h("a", { class: "mobile-nav-link", href: `#/${item.route}`, dataset: { route: item.route }, "aria-label": item.label },
     icon(item.icon), h("span", {}, (short && shortLabels[item.route]) || item.label));
@@ -56,9 +60,13 @@ export function renderShell(root, me, nav) {
   });
   navLinks = [...workLinks, accountLink, helpLink, ...primary, ...secondary];
 
+  // 메뉴 접기·펼치기(2026-12-05) — 넓은 표를 가로 스크롤 없이 보도록. 상태는 이 브라우저에 기억
+  let collapsed = localStorage.getItem(NAV_KEY) === "1";
+  const toggle = h("button", { class: "nav-toggle", type: "button", onclick: () => setCollapsed(!collapsed) }, icon("sidebar"), h("span", { class: "nav-label" }, "메뉴 접기"));
   const side = h(
     "nav",
     { class: "sidebar", "aria-label": "메뉴" },
+    toggle,
     nav.length ? h("div", { class: "nav-group" }, "업무") : null,
     workLinks,
     !nav.length ? h("div", { class: "nav-note" }, "이 계정의 업무 메뉴는 준비 중입니다.") : null,
@@ -69,8 +77,19 @@ export function renderShell(root, me, nav) {
   );
 
   const content = h("main", { class: "content", id: "content" });
-  root.append(h("div", { class: "shell" }, header, side, content,
-    h("nav", { class: "mobile-nav", "aria-label": "모바일 메뉴" }, primary, mobileMore)));
+  const shell = h("div", { class: "shell" }, header, side, content,
+    h("nav", { class: "mobile-nav", "aria-label": "모바일 메뉴" }, primary, mobileMore));
+  function setCollapsed(next) {
+    collapsed = next;
+    localStorage.setItem(NAV_KEY, next ? "1" : "0");
+    shell.classList.toggle("nav-collapsed", next);
+    toggle.setAttribute("aria-expanded", String(!next));
+    toggle.title = next ? "메뉴 펼치기" : "메뉴 접기";
+    toggle.setAttribute("aria-label", toggle.title);
+    toggle.querySelector(".nav-label").textContent = toggle.title;
+  }
+  setCollapsed(collapsed);
+  root.append(shell);
   return content;
 }
 

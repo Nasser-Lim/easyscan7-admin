@@ -3,13 +3,13 @@
 import {
   DOC_TYPE, accountSelect, bytes, chip, clear, currentQuarter, errorText, field, h, icon, money, noticeParts,
   quarterLabel, select, statusChip, tip, toast, branchCorrespondents,
-} from "../ui.js?v=757e8d9";
-import { aiGateMark } from "../aigate.js?v=757e8d9";
-import { api } from "../api.js?v=757e8d9";
-import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=757e8d9";
-import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=757e8d9";
-import { limitsCard } from "./limits.js?v=757e8d9";
-import { pageHeader } from "./shell.js?v=757e8d9";
+} from "../ui.js?v=5dfa66e";
+import { aiGateMark } from "../aigate.js?v=5dfa66e";
+import { api } from "../api.js?v=5dfa66e";
+import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=5dfa66e";
+import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=5dfa66e";
+import { limitsCard } from "./limits.js?v=5dfa66e";
+import { pageHeader } from "./shell.js?v=5dfa66e";
 
 const MAX_FILES = 20;
 const MAX_BYTES = 20 * 1024 * 1024;

@@ -1641,3 +1641,34 @@ select.input { padding-right: 28px; }
 .branch-tabs { flex-wrap: wrap; }
 .person-cell { min-width: 84px; }
 .person-cell .branch-name { display: inline-flex; align-items: center; gap: 5px; }
+
+/* ── 메뉴 접기·펼치기 (2026-12-05) — 데스크톱에서 아이콘만 남긴 좁은 메뉴 ── */
+.nav-toggle {
+  display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 12px; margin-bottom: 2px;
+  border: 0; border-radius: 9px; background: transparent; color: #9fb4c8; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.nav-toggle:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+.nav-toggle .ic { width: 17px; height: 17px; transition: transform .15s ease; }
+@media (min-width: 861px) {
+  .shell.nav-collapsed { --sidebar-w: 60px; }
+  .nav-collapsed .sidebar { padding-inline: 8px; overflow-x: hidden; }
+  .nav-collapsed .nav-toggle .ic { transform: scaleX(-1); }
+  .nav-collapsed .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .nav-collapsed .nav-toggle, .nav-collapsed .nav-link { justify-content: center; padding: 0; }
+  .nav-collapsed .nav-group { height: 1px; margin: 10px 6px 6px; padding: 0; overflow: hidden; background: #ffffff1f; color: transparent; }
+  .nav-collapsed .nav-badge { position: absolute; top: 3px; right: 3px; min-width: 16px; height: 15px; padding: 0 3px; font-size: 9.5px; }
+  .nav-collapsed .sidebar-foot { justify-content: center; padding-inline: 0; }
+  .nav-collapsed .sidebar-foot .muted { display: none; }
+}
+@media (max-width: 860px) { .nav-toggle { display: none; } }
+
+/* 전체 증빙 표 폭 줄이기 (2026-12-05) — 칸 여백을 줄이고 긴 가맹점·계정·증빙 이름은 말줄임(전체는 마우스를 올리면 보임) */
+.table-entries :is(th, td) { padding-inline: 6px; }
+.table-entries :is(th, td):first-child { padding-left: 14px; }
+.table-entries :is(th, td):last-child { padding-right: 14px; }
+.table-entries .cell-merchant > div { max-width: 168px; }
+.table-entries .clip { display: inline-block; max-width: 108px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.table-entries .clip-doc { max-width: 100px; }
+.table-entries .receipt-pipeline { --step-gap: 3px; --step-size: 21px; --step-icon: 13px; }
+.table-entries .person-cell { min-width: 0; }
+.table-entries .chip { padding-inline: 6px; }
