@@ -1,0 +1,54 @@
+// 지국·특파원 필터 두 칸(2026-12-04 특파원별 정산). 증빙 조회와 결재함이 같이 쓴다.
+//   · 지국을 고르면 특파원 목록이 그 지국으로 좁혀지고, 특파원을 고르면 지국이 따라온다.
+//   · '특파원 미지정'(person="none")은 특파원이 여럿인 지국의 예전 증빙(특파원 정보 없음).
+import { BRANCH, CORRESPONDENTS, branchCorrespondents, h, select } from "./ui.js?v=92966fc";
+
+export function branchPersonFilters(me, value, onChange) {
+  const isStaff = me.role === "staff";
+  const state = { branch: isStaff ? me.branchId : value.branch || "all", person: value.person || "" };
+  const branchSel = isStaff ? null : select([["all", "전체 지국"], ...Object.entries(BRANCH).map(([id, n]) => [id, `${n}지국`])],
+    state.branch, { class: "input input-sm", "aria-label": "지국 필터" });
+  const personSel = isStaff && me.correspondentId ? null : h("select", { class: "input input-sm", "aria-label": "특파원 필터" });
+
+  function fill() {
+    if (!personSel) return;
+    const branches = state.branch === "all" ? Object.keys(BRANCH) : [state.branch];
+    const groups = branches.map((id) => [id, branchCorrespondents(id)]).filter(([, people]) => people.length);
+    if (state.person && state.person !== "none" && !groups.some(([, people]) => people.some((c) => c.id === state.person))) state.person = "";
+    if (state.person === "none" && !groups.some(([, people]) => people.length > 1)) state.person = "";
+    const opt = (v, label) => h("option", { value: v, selected: state.person === v }, label);
+    personSel.replaceChildren(opt("", "전체 특파원"),
+      ...groups.flatMap(([id, people]) => (groups.length > 1
+        ? [h("optgroup", { label: `${BRANCH[id]}지국` }, people.map((c) => opt(c.id, c.name)))]
+        : people.map((c) => opt(c.id, c.name)))),
+      ...(groups.some(([, people]) => people.length > 1) ? [opt("none", "특파원 미지정")] : []));
+  }
+  fill();
+
+  branchSel?.addEventListener("change", () => {
+    const before = state.person;
+    state.branch = branchSel.value;
+    fill();
+    onChange({ ...state }, { branchChanged: true, personChanged: before !== state.person });
+  });
+  personSel?.addEventListener("change", () => {
+    state.person = personSel.value;
+    const owner = CORRESPONDENTS.find((c) => c.id === state.person);
+    if (owner && branchSel && state.branch !== owner.branchId) {
+      state.branch = owner.branchId;
+      branchSel.value = owner.branchId;
+      fill();
+      onChange({ ...state }, { branchChanged: true, personChanged: true });
+      return;
+    }
+    onChange({ ...state }, { branchChanged: false, personChanged: true });
+  });
+  return { nodes: [branchSel, personSel].filter(Boolean), get: () => ({ ...state }) };
+}
+
+// 지국·특파원 필터에 맞는 증빙인가 — correspondentId 는 서버가 채운 값(특파원이 한 명인 지국은 자동)
+export function matchesPerson(entry, { branch, person }) {
+  if (branch && branch !== "all" && entry.branchId !== branch) return false;
+  if (!person) return true;
+  return person === "none" ? !entry.correspondentId : entry.correspondentId === person;
+}

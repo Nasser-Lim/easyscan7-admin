@@ -2,14 +2,14 @@
 // 적용 분기를 직접 고르거나 사용일로 자동 결정한다. 업로드 진행·처리 결과 보관은 uploadjob.js 가 맡는다.
 import {
   DOC_TYPE, accountSelect, bytes, chip, clear, currentQuarter, errorText, field, h, icon, money, noticeParts,
-  quarterLabel, select, statusChip, tip, toast,
-} from "../ui.js?v=3cd739c";
-import { aiGateMark } from "../aigate.js?v=3cd739c";
-import { api } from "../api.js?v=3cd739c";
-import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=3cd739c";
-import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=3cd739c";
-import { limitsCard } from "./limits.js?v=3cd739c";
-import { pageHeader } from "./shell.js?v=3cd739c";
+  quarterLabel, select, statusChip, tip, toast, branchCorrespondents,
+} from "../ui.js?v=92966fc";
+import { aiGateMark } from "../aigate.js?v=92966fc";
+import { api } from "../api.js?v=92966fc";
+import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=92966fc";
+import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=92966fc";
+import { limitsCard } from "./limits.js?v=92966fc";
+import { pageHeader } from "./shell.js?v=92966fc";
 
 const MAX_FILES = 20;
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -34,6 +34,10 @@ export function renderUpload(el, { me, go }) {
     limitsSlot.replaceChildren(limitsCard(quarter));
   }
   appliedQuarter.addEventListener("change", refreshLimits);
+  // 특파원 계정이 아닌 예전 지국 공용 계정(특파원이 여러 명인 지국)은 누구의 증빙인지 고른다 — 정산이 특파원별이라서
+  const people = me.correspondentId ? [] : branchCorrespondents(me.branchId);
+  const person = people.length > 1 ? select([["", "특파원 선택"], ...people.map((c) => [c.id, c.name])], "", { required: true, "aria-label": "특파원" }) : null;
+  person?.addEventListener("change", () => paint());
 
   const drop = h(
     "div",
@@ -98,10 +102,11 @@ export function renderUpload(el, { me, go }) {
     );
     const total = files.reduce((a, f) => a + f.size, 0);
     summary.textContent = files.length ? `${files.length}개 파일 · ${bytes(total)}` : "선택한 파일이 없습니다";
-    submit.disabled = busy || !files.length || !account.value;
+    submit.disabled = busy || !files.length || !account.value || (person && !person.value);
     uploadLabel.textContent = account.value === "급여조정표" ? "참고 자료 업로드" : "업로드·AI 판독";
     account.disabled = busy;
     appliedQuarter.disabled = busy;
+    if (person) person.disabled = busy;
   }
   account.addEventListener("change", paint);
 
@@ -135,7 +140,7 @@ export function renderUpload(el, { me, go }) {
   submit.addEventListener("click", async () => {
     if (!files.length || isBusy() || !account.value) return;
     const picked = files;
-    const upload = startUpload(picked, account.value, appliedQuarter.value);
+    const upload = startUpload(picked, account.value, appliedQuarter.value, person?.value || "");
     paint();
     if (await upload) files = files.filter((f) => !picked.includes(f));
     if (queueSlot.isConnected) paint();
@@ -172,6 +177,7 @@ export function renderUpload(el, { me, go }) {
           h("div", { class: "card-head" }, h("div", { class: "card-title with-symbol" }, icon("sliders"), "정산 구분")),
           h("div", { class: "form-row" },
             field(h("span", {}, "증빙 유형", tip("같은 유형의 파일을 한 번에 올려 주세요. 급여조정표는 참고 자료로 보관됩니다.")), account),
+            person ? field(h("span", {}, "특파원", tip("정산과 한도는 특파원별로 나뉩니다. 이번에 올리는 증빙을 쓴 특파원을 고르세요.")), person) : null,
             field(h("span", {}, "적용 분기", tip("직접 고른 분기는 이번 업로드에서 새로 등록되는 증빙에 적용됩니다. 자동으로 두면 각 영수증의 사용일을 따릅니다.")), appliedQuarter)),
         ),
         h(

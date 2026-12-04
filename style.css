@@ -410,6 +410,13 @@ select.input { padding-right: 28px; }
 .detail-amount-label { font-size: 12px; color: var(--text-3); }
 .detail-amount .amount-value { font-size: 20px; }
 .detail-amount-edit { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+/* 증빙의 특파원(정산 단위) — 미지정이면 경고색 */
+.detail-person { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 14px; margin-bottom: 8px;
+  border: 1px solid var(--line); border-radius: 8px; }
+.detail-person-missing { background: #fff4e5; border-color: #f0c48a; }
+.detail-person-pick { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.detail-person-pick select { width: auto; min-width: 120px; }
+.detail-side > .detail-person { margin: 16px 22px 0; }
 .amount-edited .queue-amount > .mono, .amount-edited .amount-value { color: var(--bad); }
 .cell-main { font-weight: 600; color: var(--text); }
 .cell-sub { font-size: 11.5px; color: var(--text-3); }
@@ -1620,3 +1627,17 @@ select.input { padding-right: 28px; }
 .notes-inline { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .notes-inline .note { padding: 0; border: 0; background: none; font-size: 12px; }
 .mode-card .period-switch { margin-top: 2px; }
+/* 지국 관리 — 기타 계정 관리 / 지국 담당 계정 탭 (2026-12-04) */
+.bureau-view-tabs { align-self: flex-start; }
+.bureau-view-tabs .branch-tab { padding-inline: 14px; }
+.bureau-staff-missing { display: flex; align-items: center; gap: 6px; margin: 0 18px 10px; padding: 8px 10px; border-radius: var(--radius-sm); background: #fff7e6; color: #8a5a00; font-size: 12.5px; }
+.bureau-staff-missing .ic { width: 15px; height: 15px; flex: none; }
+.bureau-staff .card-head + div { padding-top: 4px; }
+/* 홈 — 지국별 묶음 안에 특파원 카드 */
+.branch-group { display: grid; gap: 10px; }
+.branch-group + .branch-group { margin-top: 18px; }
+.branch-group-head { display: flex; align-items: baseline; gap: 10px; margin: 0; font-size: 15px; font-weight: 750; }
+.branch-group-head .muted { font-size: 12px; font-weight: 600; }
+.branch-tabs { flex-wrap: wrap; }
+.person-cell { min-width: 84px; }
+.person-cell .branch-name { display: inline-flex; align-items: center; gap: 5px; }

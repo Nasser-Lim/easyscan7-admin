@@ -2,8 +2,8 @@
 //  · 진행 중: 모달 프로그레스 바(파일 전송 → AI 인식 → 정리). 메뉴를 이동해도 모달과 처리는 계속된다.
 //  · 처리 결과: 업로드마다 '처리 결과' 기록으로 남는다(확인 절차 없음, 직접 지울 수 있음). 이 브라우저에 계정별로 최근 5회만 보관한다.
 // 처리 기록은 작성중·검토 필요·보관 완료 상태를 함께 보여 준다.
-import { api } from "./api.js?v=3cd739c";
-import { bytes, errorText, h, icon, toast } from "./ui.js?v=3cd739c";
+import { api } from "./api.js?v=92966fc";
+import { bytes, errorText, h, icon, toast } from "./ui.js?v=92966fc";
 
 const KEY = "es7.upload-history";
 const MAX_QUEUE = 5;
@@ -167,7 +167,7 @@ const guard = (e) => {
 };
 
 // 업로드를 시작한다. 성공하면 결과를 큐 맨 앞에 쌓고 true, 실패하면 모달에 사유를 보이고 false.
-export async function startUpload(files, account, quarter = "auto") {
+export async function startUpload(files, account, quarter = "auto", correspondent = "") {
   if (job) return false;
   job = { count: files.length, total: files.reduce((a, f) => a + f.size, 0), stage: "send", sent: 0, aiStart: 0 };
   const modal = openModal();
@@ -176,6 +176,7 @@ export async function startUpload(files, account, quarter = "auto") {
   files.forEach((f) => fd.append("files", f, f.name));
   fd.append("account", account);
   fd.append("quarter", quarter);
+  if (correspondent) fd.append("correspondent", correspondent);
   try {
     const r = await api.postFormProgress("/intake", fd, {
       onUpload: (loaded, all) => job && (job.sent = all ? loaded / all : 1),

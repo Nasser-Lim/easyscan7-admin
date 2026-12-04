@@ -1,15 +1,16 @@
 // 결재함 — 내 역할이 처리할 단계의 증빙(전 지국). 건별 또는 선택한 여러 건을 결재한다.
-import { api } from "../api.js?v=3cd739c";
+import { api } from "../api.js?v=92966fc";
 import {
-  BRANCH, ELIGIBILITY, REVIEW_OUTCOME, ROLE, amountEditNote, chip, clear, confirmDialog, dateText, dateTime, displayTeamName, empty, errorText, h, icon, metricTile, mobileDisclosure, mobileReceiptCard, money,
+  BRANCH, ELIGIBILITY, personText, REVIEW_OUTCOME, ROLE, amountEditNote, chip, clear, confirmDialog, dateText, dateTime, displayTeamName, empty, errorText, h, icon, metricTile, mobileDisclosure, mobileReceiptCard, money,
   promptDialog, quarterLabel, resubmittedBadge, select, spinner, statusChip, toast,
-} from "../ui.js?v=3cd739c";
-import { isPeriodOf, periodOfEntry, periodControls, savedDateRange, unitName } from "../period.js?v=3cd739c";
-import { aiGateMark } from "../aigate.js?v=3cd739c";
-import { compactFlow } from "../flow.js?v=3cd739c";
-import { createPager } from "../pager.js?v=3cd739c";
-import { openDrawer } from "./entries.js?v=3cd739c";
-import { pageHeader, setNavBadge } from "./shell.js?v=3cd739c";
+} from "../ui.js?v=92966fc";
+import { isPeriodOf, periodOfEntry, periodControls, savedDateRange, unitName } from "../period.js?v=92966fc";
+import { aiGateMark } from "../aigate.js?v=92966fc";
+import { compactFlow } from "../flow.js?v=92966fc";
+import { createPager } from "../pager.js?v=92966fc";
+import { openDrawer, personCell } from "./entries.js?v=92966fc";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=92966fc";
+import { pageHeader, setNavBadge } from "./shell.js?v=92966fc";
 
 const ROLE_GUIDE = {
   imc: "제출된 증빙을 원본과 대조해 적격 / 비적격으로 분류합니다. 적격은 재무팀으로, 비적격(사유 필수)은 국제부장 전결로 올라갑니다.",
@@ -83,6 +84,7 @@ export async function refreshInboxBadge(me) {
 }
 
 let branchFilter = "all";
+let personFilter = "";
 let periodFilter = "";
 let queueOrder = "wait";
 
@@ -92,7 +94,13 @@ export function renderInbox(el, { me }) {
   let reviewing = false;
   let loadRevision = 0;
   const selected = new Set();
-  const branchSel = select([["all", "전체 지국"], ...Object.entries(BRANCH).map(([id, n]) => [id, `${n}지국`])], branchFilter, { class: "input input-sm", "aria-label": "결재함 지국" });
+  // 지국·특파원 필터 — 결재함은 전 지국을 한 번에 받아 화면에서 거른다
+  const people = branchPersonFilters(me, { branch: branchFilter, person: personFilter }, (next) => {
+    branchFilter = next.branch;
+    personFilter = next.person;
+    pager.reset();
+    paint();
+  });
   const kpiBar = h("div", { class: "kpis kpis-sm" });
   const bulk = h("div", { class: "bulkbar inbox-bulkbar" });
   const result = h("div", { class: "inbox-bulk-result", "aria-live": "polite", hidden: true });
@@ -104,10 +112,9 @@ export function renderInbox(el, { me }) {
   const order = select([["wait", "오래된 순"], ["amount", "금액 큰 순"], ["reasons", "사유 있는 순"]],
     queueOrder, { class: "input input-sm", "aria-label": "결재함 정렬" });
   order.addEventListener("change", () => { queueOrder = order.value; pager.reset(); paint(); });
-  branchSel.addEventListener("change", () => ((branchFilter = branchSel.value), pager.reset(), paint()));
   periodFilter = savedDateRange() || (isPeriodOf(periodFilter) ? periodFilter : "");
   const periodSel = periodControls(periodFilter, (p) => { periodFilter = p; pager.reset(); load(); });
-  const filters = h("div", { class: "toolbar-filters" }, branchSel, periodSel, order);
+  const filters = h("div", { class: "toolbar-filters" }, ...people.nodes, periodSel, order);
   const filterToggle = mobileDisclosure("필터", filters, "inbox-filters", { expanded: true });
 
   el.append(
@@ -160,7 +167,7 @@ export function renderInbox(el, { me }) {
   const bulkable = (e) => canAct(e) && !aiHold(e);
 
   function paint() {
-    const list = rows.filter((e) => branchFilter === "all" || e.branchId === branchFilter);
+    const list = rows.filter((e) => matchesPerson(e, { branch: branchFilter, person: personFilter }));
     if (queueOrder === "amount") list.sort((a, b) => String(a.currency).localeCompare(String(b.currency)) || (b.amount || 0) - (a.amount || 0));
     if (queueOrder === "reasons") list.sort((a, b) => reasonParts(b).length - reasonParts(a).length);
     const cur = list.find((e) => e.currency)?.currency || "USD";
@@ -224,7 +231,7 @@ export function renderInbox(el, { me }) {
               "tr",
               { class: `row-link${selected.has(e.id) ? " selected" : ""}${e.amountEdit ? " amount-edited" : ""}`, onclick: open },
               h("td", { class: "cell-check" }, selectOne(e)),
-              h("td", {}, `${BRANCH[e.branchId] || e.branchId}`),
+              h("td", {}, personCell(e.branchId, e.correspondentId)),
               h("td", { class: "mono" }, dateText(e.txnDate), h("div", { class: "cell-sub" }, quarterLabel(periodOfEntry(e)))),
               h("td", { class: "cell-merchant" },
                 h("div", { class: "cell-main" }, h("button", { class: "queue-open", type: "button", onclick: (event) => { event.stopPropagation(); open(); } }, e.merchantKo || e.merchant || "증빙 상세")),
@@ -244,7 +251,7 @@ export function renderInbox(el, { me }) {
         canBulk.length ? h("label", { class: "receipt-card-select-all" }, selectAll(), "이 페이지 전체 선택") : null,
         h("ul", { class: "receipt-cards", "aria-label": "결재할 증빙" }, pageRows.map((e) => mobileReceiptCard(e, {
           selection: canAct(e) ? selectOne(e) : null,
-          open: () => openDrawer(e.id, me, load), branch: BRANCH[e.branchId] || e.branchId,
+          open: () => openDrawer(e.id, me, load), branch: personText(e.branchId, e.correspondentId),
           statusDetail: statusDetail(e),
           below: h("dl", { class: "queue-card-meta" },
             h("dt", {}, "결재 단계"), h("dd", {}, compactFlow(e)),
@@ -296,7 +303,7 @@ export function renderInbox(el, { me }) {
             h("ul", { class: "reason-list" }, picked.map((e) => {
               const reasons = showReasons ? reasonParts(e).map(([k, v]) => `${k}: ${v}`).join(" · ") : "";
               return h("li", {}, h("b", {}, `${e.merchantKo || e.merchant || "증빙"} · ${money(e.amount, e.currency)}`),
-                ` · ${BRANCH[e.branchId] || e.branchId} · ${dateText(e.txnDate)}`, reasons ? h("div", {}, reasons) : null);
+                ` · ${personText(e.branchId, e.correspondentId)} · ${dateText(e.txnDate)}`, reasons ? h("div", {}, reasons) : null);
             })))),
         confirm: action.label,
         danger: action.danger,

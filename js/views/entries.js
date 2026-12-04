@@ -1,19 +1,21 @@
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=3cd739c";
+import { api } from "../api.js?v=92966fc";
 import {
-  ACCOUNTS, ACTION_LABEL, BRANCH, DOC_TYPE, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
+  ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=3cd739c";
+} from "../ui.js?v=92966fc";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=3cd739c";
-import { aiGatePanel } from "../aigate.js?v=3cd739c";
-import { createPager } from "../pager.js?v=3cd739c";
-import { compactFlow, flowDiagram } from "../flow.js?v=3cd739c";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=3cd739c";
-import { refreshInboxBadge } from "./inbox.js?v=3cd739c";
-import { pageHeader } from "./shell.js?v=3cd739c";
+  savedDateRange, unitName } from "../period.js?v=92966fc";
+import { aiGatePanel } from "../aigate.js?v=92966fc";
+import { branchFlag } from "../branchicons.js?v=92966fc";
+import { branchPersonFilters } from "../personfilter.js?v=92966fc";
+import { createPager } from "../pager.js?v=92966fc";
+import { compactFlow, flowDiagram } from "../flow.js?v=92966fc";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=92966fc";
+import { refreshInboxBadge } from "./inbox.js?v=92966fc";
+import { pageHeader } from "./shell.js?v=92966fc";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_GROUPS = { writing: WRITING_STATUSES, review: IN_REVIEW };
@@ -28,7 +30,7 @@ const matchesAccount = (filter, account) => filter === NON_REVIEW_ACCOUNTS
 // 화면을 옮겨 다녀도 필터는 유지(세션 동안)
 // 정산 기간(월/분기)은 영수증 날짜로 자동 지정되므로 방금 올린 증빙이 이번 기간이 아닐 수 있다 — 기본은 전체("")
 // 기간 선택지: 정산 방식에 따라 최근 12개월 또는 최근 4분기
-const state = { period: "", account: "", status: "", q: "", sort: "txnDate", dir: -1, branch: "all" };
+const state = { period: "", account: "", status: "", q: "", sort: "txnDate", dir: -1, branch: "all", person: "" };
 
 export function renderEntries(el, { me, params, query }) {
   const isStaff = me.role === "staff";
@@ -56,8 +58,15 @@ export function renderEntries(el, { me, params, query }) {
   const nonReviewOption = h("option", { value: "", selected: state.account === NON_REVIEW_ACCOUNTS }, NON_REVIEW_ACCOUNT_LABEL);
   account.insertBefore(nonReviewOption, account.firstElementChild.nextElementSibling);
   const status = select(STATUS_OPTIONS, state.status, { class: "input input-sm", "aria-label": "상태 필터" });
-  const branchSel = isStaff ? null : select([["all", "전체 지국"], ...Object.entries(BRANCH).map(([id, n]) => [id, `${n}지국`])], state.branch, { class: "input input-sm" });
-  branchSel?.addEventListener("change", () => ((state.branch = branchSel.value), pager.reset(), load()));
+  // 지국·특파원 필터(2026-12-04) — 지국이 바뀌면 서버에서 다시 읽고, 특파원은 받은 목록에서 거른다
+  const people = branchPersonFilters(me, state, (next, { branchChanged }) => {
+    state.branch = next.branch;
+    state.person = next.person;
+    pager.reset();
+    if (branchChanged) load();
+    else paint();
+  });
+  const showPerson = !isStaff || !me.correspondentId;
   const search = h("input", { class: "input input-sm", type: "search", placeholder: "가맹점·주문번호·적요 검색", value: state.q });
   const kpiBar = h("div", { class: "kpis kpis-sm entries-kpis", role: "group", "aria-label": "상태 빠른 필터" });
   const accountButtons = ACCOUNT_PRESETS.map(([value, label]) => {
@@ -85,7 +94,7 @@ export function renderEntries(el, { me, params, query }) {
   account.addEventListener("change", () => applyAccount(nonReviewOption.selected ? NON_REVIEW_ACCOUNTS : account.value));
   status.addEventListener("change", () => ((state.status = status.value), pager.reset(), paint()));
   search.addEventListener("input", () => ((state.q = search.value), pager.reset(), paint()));
-  const filters = h("div", { class: "toolbar-filters" }, branchSel, quarter, account, status);
+  const filters = h("div", { class: "toolbar-filters" }, ...people.nodes, quarter, account, status);
 
   el.append(
     pageHeader({
@@ -137,6 +146,7 @@ export function renderEntries(el, { me, params, query }) {
     const statusGroup = STATUS_GROUPS[state.status];
     const out = rows.filter(
       (e) =>
+        (!state.person || (state.person === "none" ? !e.correspondentId : e.correspondentId === state.person)) &&
         matchesAccount(state.account, e.account) &&
         (!state.status || (statusGroup ? statusGroup.has(e.status) : e.status === state.status)) &&
         (!q || [e.merchant, e.merchantKo, e.orderNumber, e.memo, e.purpose].some((v) => v && String(v).toLowerCase().includes(q))),
@@ -222,7 +232,7 @@ export function renderEntries(el, { me, params, query }) {
             "tr",
             {},
             canWrite ? h("th", { class: "cell-check" }, selectAll()) : null,
-            isStaff ? null : th("지국", "branchId"),
+            showPerson ? th("지국 · 특파원", "branchId") : null,
             th("사용일", "txnDate"),
             th("가맹점", "merchant"),
             th("계정", "account"),
@@ -245,7 +255,7 @@ export function renderEntries(el, { me, params, query }) {
               "tr",
               { class: `row-link${selected.has(e.id) ? " selected" : ""}${e.amountEdit ? " amount-edited" : ""}`, onclick: () => open(e.id) },
               canWrite ? h("td", { class: "cell-check" }, selectOne(e)) : null,
-              isStaff ? null : h("td", {}, BRANCH[e.branchId] || e.branchId),
+              showPerson ? h("td", {}, personCell(e.branchId, e.correspondentId)) : null,
               h("td", { class: "mono" }, dateText(e.txnDate), h("div", { class: "q-line" }, periodBadge(periodOfEntry(e), currentPeriod()))),
               h(
                 "td",
@@ -270,7 +280,7 @@ export function renderEntries(el, { me, params, query }) {
         selectable.length ? h("label", { class: "receipt-card-select-all" }, selectAll(), "이 페이지 전체 선택") : null,
         h("ul", { class: "receipt-cards", "aria-label": "증빙 목록" }, pageRows.map((e) => mobileReceiptCard(e, {
           selection: canWrite && EDITABLE_STATUS.has(e.status) ? selectOne(e) : null,
-          open: () => open(e.id), branch: isStaff ? null : BRANCH[e.branchId] || e.branchId,
+          open: () => open(e.id), branch: showPerson ? personText(e.branchId, e.correspondentId) : null,
           below: [compactFlow(e), e.ineligibleAmount > 0 ? h("span", { class: "text-bad" }, `한도 초과 ${money(e.ineligibleAmount, e.currency)}`) : null],
         })))),
     );
@@ -451,6 +461,14 @@ export function renderEntries(el, { me, params, query }) {
 }
 
 // 제출 전 확인(G1) — 인식 오류를 놓치지 않게 금액·사용일·가맹점을 크게 보여 주고 1차 책임을 알린다
+// 목록의 지국 · 특파원 칸 — 지국(국기)과 특파원 이름 두 줄. 특파원이 없으면 '특파원 미지정' 경고
+export function personCell(branchId, correspondentId) {
+  const name = correspondentName(correspondentId);
+  return h("div", { class: "person-cell" },
+    h("div", { class: "cell-main branch-name" }, branchFlag(branchId), BRANCH[branchId] || branchId || "—"),
+    h("div", { class: name ? "cell-sub" : "cell-sub text-warn" }, name || "특파원 미지정"));
+}
+
 export function submitCheck(rows) {
   return h("div", { class: "submit-check" },
     rows.map((r) => h("div", { class: "sc-row" },
@@ -508,11 +526,12 @@ export function openDrawer(id, me, onChanged, source = "local") {
     .then((e) => {
       if (!back.isConnected) return;
       clear(titleEl).append(h("span", { class: "drawer-merchant" }, e.merchantKo || e.merchant || "증빙 상세"), statusChip(e.status));
-      const meta = [cloud ? "운영 클라우드 · 조회" : null, e.account, quarterLabel(periodOfEntry(e)), e.orderNumber ? `주문 #${e.orderNumber}` : null].filter(Boolean).join(" · ");
+      const meta = [cloud ? "운영 클라우드 · 조회" : null, personText(e.branchId, e.correspondentId), e.account, quarterLabel(periodOfEntry(e)), e.orderNumber ? `주문 #${e.orderNumber}` : null].filter(Boolean).join(" · ");
       clear(subEl).append(meta, h("span", { class: "drawer-id" }, `${meta ? " · " : ""}ID ${e.id}`));
       const form = detailForm(e, me, cloud);
       dirty = form.dirty;
-      const details = h("section", { class: "detail-side", "aria-label": "증빙 정보" }, form.node);
+      const details = h("section", { class: "detail-side", "aria-label": "증빙 정보" },
+        correspondentRow(e, me, cloud, () => (onChanged(), openDrawer(id, me, onChanged))), form.node);
       clear(body).append(h("div", { class: "detail" }, evidenceViewer(e, urls, cloud), details));
       if (cloud) {
         foot.hidden = true;
@@ -522,6 +541,36 @@ export function openDrawer(id, me, onChanged, source = "local") {
       clear(foot).append(...(e.stage?.canAct ? reviewFooter(e, form, ctx) : footer(e, form, ctx)));
     })
     .catch((ex) => clear(body).append(h("p", { class: "card-error" }, errorText(ex))));
+}
+
+// 증빙의 특파원 — 정산·한도 단위. 보도BIZ팀·재무팀·관리자는 특파원을 지정·변경할 수 있다(미지정인 예전 증빙 정리용).
+function correspondentRow(e, me, cloud, onSaved) {
+  const people = branchCorrespondents(e.branchId);
+  const canAssign = !cloud && ["imc", "finance", "admin"].includes(me.role) && people.length > 1;
+  const missing = !e.correspondentId;
+  if (!canAssign) {
+    return h("div", { class: `detail-person${missing ? " detail-person-missing" : ""}` },
+      h("span", { class: "detail-amount-label" }, "특파원"), h("strong", {}, personText(e.branchId, e.correspondentId)),
+      missing ? h("span", { class: "muted small" }, "특파원이 정해지지 않아 정산에서 빠집니다. 본사에 지정을 요청하세요.") : null);
+  }
+  const pick = select([["", "특파원 선택"], ...people.map((c) => [c.id, c.name])], e.correspondentId || "", { class: "input input-sm", "aria-label": "특파원" });
+  const save = h("button", { class: "btn btn-primary btn-sm", type: "button", disabled: true }, missing ? "지정" : "변경");
+  pick.addEventListener("change", () => { save.disabled = !pick.value || pick.value === e.correspondentId; });
+  save.addEventListener("click", async () => {
+    save.disabled = true;
+    try {
+      await api.put(`/entries/${encodeURIComponent(e.id)}/correspondent`, { correspondentId: pick.value });
+      toast(`특파원을 ${personText(e.branchId, pick.value)}(으)로 ${missing ? "지정" : "변경"}했습니다`, "ok");
+      onSaved();
+    } catch (ex) {
+      toast(errorText(ex), "bad");
+      save.disabled = false;
+    }
+  });
+  return h("div", { class: `detail-person${missing ? " detail-person-missing" : ""}` },
+    h("span", { class: "detail-amount-label" }, "특파원"),
+    h("div", { class: "detail-person-pick" }, h("span", { class: "strong" }, `${BRANCH[e.branchId] || e.branchId}지국`), pick, save),
+    missing ? h("span", { class: "muted small" }, "특파원이 정해지지 않은 증빙은 정산에서 빠집니다. 지정하면 그 특파원의 한도·정산에 들어갑니다.") : null);
 }
 
 function evidenceViewer(e, urls, cloud) {

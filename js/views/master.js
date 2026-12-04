@@ -1,8 +1,8 @@
-import { api, passwordSetupUrl } from "../api.js?v=3cd739c";
-import { branchFlag } from "../branchicons.js?v=3cd739c";
-import { estimateTokenCost, GEMINI_PRICING_URL } from "../usage-cost.js?v=3cd739c";
-import { BRANCH, ROLE, chip, clear, confirmDialog, dateTime, empty, errorText, field, h, icon, select, spinner, toast } from "../ui.js?v=3cd739c";
-import { pageHeader } from "./shell.js?v=3cd739c";
+import { api, passwordSetupUrl } from "../api.js?v=92966fc";
+import { branchFlag } from "../branchicons.js?v=92966fc";
+import { estimateTokenCost, GEMINI_PRICING_URL } from "../usage-cost.js?v=92966fc";
+import { BRANCH, CORRESPONDENTS, ROLE, branchCorrespondents, correspondentName, chip, clear, confirmDialog, dateTime, empty, errorText, field, h, icon, select, spinner, toast } from "../ui.js?v=92966fc";
+import { pageHeader } from "./shell.js?v=92966fc";
 
 const kindLabel = { recognition: "증빙 판독", policy: "적격 판정", policy_test: "정책 테스트" };
 const kindIcon = { recognition: "receipt", policy: "shield", policy_test: "search" };
@@ -88,8 +88,11 @@ function renderUsers(panel, me) {
     const email = input({ type: "email", required: true, maxlength: 254, autocomplete: "off" });
     const name = input({ type: "text", value: user?.displayName || "", maxlength: 100 });
     const role = select(roles.map((r) => [r, ROLE[r]]), user?.role || "staff", { "aria-label": "역할" });
-    const branch = select(Object.entries(branches), user?.branchId || Object.keys(branches)[0], { "aria-label": "담당 지국" });
-    const branchField = field("담당 지국", branch);
+    // 지국 담당자는 특파원마다 발급(2026-12-04) — 특파원을 고르면 지국이 정해진다
+    const people = CORRESPONDENTS.filter((c) => c.branchId in branches);
+    const initial = user?.correspondentId || branchCorrespondents(user?.branchId)[0]?.id || people[0]?.id;
+    const branch = select(people.map((c) => [c.id, `${branches[c.branchId]} · ${c.name}`]), initial, { "aria-label": "특파원" });
+    const branchField = field("특파원", branch);
     branchField.classList.add("master-branch-field");
     const disabled = h("input", { type: "checkbox", checked: user?.disabled });
     const refreshBranch = () => { branchField.hidden = role.value !== "staff"; };
@@ -106,12 +109,15 @@ function renderUsers(panel, me) {
       confirm: "저장",
       validate: () => user || email.reportValidity(),
     }))) return;
-    const data = { role: role.value, branchId: role.value === "staff" ? branch.value : null,
-      displayName: name.value.trim(), disabled: disabled.checked };
-    if (user && (user.role !== data.role || (user.branchId || null) !== data.branchId || user.disabled !== data.disabled) &&
+    const picked = people.find((c) => c.id === branch.value);
+    const staff = role.value === "staff";
+    const data = { role: role.value, branchId: staff ? picked.branchId : null, correspondentId: staff ? picked.id : null,
+      displayName: name.value.trim() || (staff && !user ? picked.name : ""), disabled: disabled.checked };
+    if (user && (user.role !== data.role || (user.branchId || null) !== data.branchId
+        || (staff && (user.correspondentId || null) !== data.correspondentId) || user.disabled !== data.disabled) &&
         !(await confirmDialog({
           title: "권한 및 상태 변경",
-          message: `${user.email || user.displayName} · ${ROLE[data.role]}${data.branchId ? ` · ${branches[data.branchId]}` : ""} · ${data.disabled ? "정지" : "활성"}`,
+          message: `${user.email || user.displayName} · ${ROLE[data.role]}${data.branchId ? ` · ${branches[data.branchId]} ${correspondentName(data.correspondentId)}` : ""} · ${data.disabled ? "정지" : "활성"}`,
           confirm: "변경",
         }))) return;
     try {
@@ -167,7 +173,7 @@ function userList(users, branches, actions) {
       h("div", { class: "master-identity" }, h("strong", {}, u.displayName || u.email || "이름 없음"),
         u.displayName && u.email ? h("span", { class: "muted small" }, u.email) : null),
       h("div", { class: "master-user-role" }, h("strong", {}, roleLabel(u)),
-        u.branchId ? h("span", { class: "muted small" }, branches[u.branchId] || u.branchId) : null),
+        u.branchId ? h("span", { class: "muted small" }, `${branches[u.branchId] || u.branchId}${u.correspondentId ? ` · ${correspondentName(u.correspondentId)}` : branchCorrespondents(u.branchId).length > 1 ? " · 특파원 미지정" : ""}`) : null),
       chip(u.disabled ? "정지" : "활성", u.disabled ? "muted" : "ok"),
       actions ? h("div", { class: "bulk-actions" }, actions(u)) : null,
     ))) : empty("표시할 계정이 없습니다");

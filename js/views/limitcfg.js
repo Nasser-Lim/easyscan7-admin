@@ -1,10 +1,10 @@
 // 한도·정산 설정 — 정산 방식(월별/분기별)과 지국별·계정별 한도·통화. 보도BIZ팀·재무팀·관리자.
 // 한도는 분기 값으로 저장하고, 월별 정산이면 산술 비례(분기 ÷ 3)로 쓴다 — 입력은 지금 정산 방식의 단위로 받는다.
 // 저장하면 서버가 영향받는 그룹을 다시 계산한다. 결재선에 오른 증빙의 배분은 고정(services/limits.py).
-import { api } from "../api.js?v=3cd739c";
-import { getMode, setMode, unitName } from "../period.js?v=3cd739c";
-import { ROLE, chip, clear, confirmDialog, dateTime, displayTeamName, errorText, h, icon, select, spinner, tip, toast } from "../ui.js?v=3cd739c";
-import { pageHeader } from "./shell.js?v=3cd739c";
+import { api } from "../api.js?v=92966fc";
+import { getMode, setMode, unitName } from "../period.js?v=92966fc";
+import { ROLE, chip, clear, confirmDialog, dateTime, displayTeamName, errorText, h, icon, select, spinner, tip, toast } from "../ui.js?v=92966fc";
+import { pageHeader } from "./shell.js?v=92966fc";
 
 const SYMBOL = { USD: "$", KRW: "₩", JPY: "¥", EUR: "€", CNY: "¥" };
 const ACCOUNT_ORDER = ["취재비", "경상비", "차량유지비"];
@@ -35,7 +35,7 @@ function draw(el, { me }) {
     pageHeader({
       crumbs: ["본사", ROLE[me.role] || me.role],
       title: "한도·정산 설정",
-      help: "정산 방식(월별/분기별)과 지국·계정별 한도를 정합니다.",
+      help: "정산 방식(월별/분기별)과 지국·계정별 한도를 정합니다. 지국 한도는 그 지국 특파원마다 같은 금액으로 적용됩니다.",
       actions: [h("button", { class: "btn btn-ghost", type: "button", onclick: () => draw(el, { me }) }, icon("refresh"), h("span", {}, "새로고침"))],
     }),
     modeCard(() => draw(el, { me })),

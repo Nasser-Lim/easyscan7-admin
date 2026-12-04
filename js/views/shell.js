@@ -1,14 +1,14 @@
 // 앱 셸 — 상단 헤더(SBS EASY SCAN 로고), 왼쪽 메뉴, 본문.
-import { logout } from "../api.js?v=3cd739c";
-import { ACCT, BRANCH, ROLE, h, icon, tip } from "../ui.js?v=3cd739c";
-import { BUILD, VERSION } from "../version.js?v=3cd739c";
+import { logout } from "../api.js?v=92966fc";
+import { ACCT, BRANCH, ROLE, h, icon, tip } from "../ui.js?v=92966fc";
+import { BUILD, VERSION } from "../version.js?v=92966fc";
 
 let navLinks = [];
 let activeIcon = "home";
 let mobileMore;
 
 export function renderShell(root, me, nav) {
-  const branch = me.branchId ? `${BRANCH[me.branchId] || me.branchId}지국` : "본사";
+  const branch = me.branchId ? `${BRANCH[me.branchId] || me.branchId}지국${me.correspondentName ? ` · ${me.correspondentName}` : ""}` : "본사";
   const accountType = me.acct === "personal" ? null : ACCT[me.acct] || me.acct;
   const userRole = [me.master === true ? "통합관리 마스터" : ROLE[me.role] || me.role, accountType].filter(Boolean).join(" · ");
   const header = h(

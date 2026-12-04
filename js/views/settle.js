@@ -2,20 +2,17 @@
 // 지국 담당자용 정산 요청서와 본사 정산내역서를 내려받는다.
 //   · 결재 대상(취재비·경상비·차량유지비): 최종 결재 완료분 → 세부내역 시트
 //   · 기타 계정: 보관(제출 완료)분 → 정산서 시트에 계정별 합계
-import { api } from "../api.js?v=3cd739c";
-import { branchFlag } from "../branchicons.js?v=3cd739c";
-import { getPeriod, periodCaption, periodControls, savedDateRange } from "../period.js?v=3cd739c";
+import { api } from "../api.js?v=92966fc";
+import { branchFlag } from "../branchicons.js?v=92966fc";
+import { getPeriod, periodCaption, periodControls, savedDateRange } from "../period.js?v=92966fc";
 import { BRANCH, NON_REVIEW_ACCOUNT_LABEL, OTHER_ACCOUNTS, clear, errorText, field, h, icon,
-  money, newYorkOtherAccounts, select, spinner, toast } from "../ui.js?v=3cd739c";
-import { pageHeader } from "./shell.js?v=3cd739c";
+  money, newYorkOtherAccounts, select, spinner, toast, visibleCorrespondents } from "../ui.js?v=92966fc";
+import { pageHeader } from "./shell.js?v=92966fc";
 
 const ACCOUNT_ORDER = ["취재비", "경상비", "차량유지비"];
 const SHEET = { 취재비: "취재비", 경상비: "지국경상비", 차량유지비: "차량유지비" };
-// 정산 출력용. 뉴욕은 해당 지국의 계정 설정을 따르고, 워싱턴은 별도의 표시 목록을 갖는다.
-const OTHER_ACCOUNTS_BY_BRANCH = new Map([
-  ["newyork", newYorkOtherAccounts],
-  ["washington", () => OTHER_ACCOUNTS],
-]);
+// 정산 출력용. 뉴욕은 해당 지국의 계정 설정을 따르고, 나머지 지국은 별도의 표시 목록을 갖는다(서버 otherAccounts 가 우선).
+const otherAccountsOf = (branchId) => (branchId === "newyork" ? newYorkOtherAccounts() : branchId in BRANCH ? OTHER_ACCOUNTS : []);
 const NO_EVIDENCE = { rows: 0, sum: 0 };
 const HELP = "월·분기 또는 사용일 범위로 출력할 수 있습니다. 지국용 정산 요청서는 계정별 합계와 세부내역을 제공합니다.\n본사용 정산내역서는 지급대상·적용환율·원화금액·관련근거를 제공합니다. 송금과 이월액은 파일에서 확인해 입력합니다.";
 
@@ -24,18 +21,19 @@ export function renderSettle(el, { me }) {
   const canSetRates = ["finance", "admin"].includes(me.role);
   let pickedPeriod = savedDateRange() || getPeriod();
   const period = periodControls(pickedPeriod, (p) => { pickedPeriod = p; load(); }, { all: false });
-  const branches = Object.entries(BRANCH);
-  let pickedBranch = branches[0][0];
-  const branchTabs = isStaff || branches.length < 2 ? null : h("div", { class: "branch-tabs", role: "group", "aria-label": "정산 대상 선택" },
-    branches.map(([id, name]) => h("button", {
-      class: "branch-tab branch-name", type: "button", "aria-pressed": String(id === pickedBranch),
+  // 2026-12-04부터 정산은 특파원별 — 지국 탭 대신 특파원 탭(특파원 계정은 자기 정산만 보므로 탭 없음)
+  const people = visibleCorrespondents(me);
+  let picked = people[0] || { id: me.correspondentId, branchId: me.branchId };
+  const branchTabs = people.length < 2 ? null : h("div", { class: "branch-tabs", role: "group", "aria-label": "정산할 특파원 선택" },
+    people.map((person) => h("button", {
+      class: "branch-tab branch-name", type: "button", "aria-pressed": String(person === picked),
       onclick: (event) => {
-        if (pickedBranch === id) return;
-        pickedBranch = id;
+        if (picked === person) return;
+        picked = person;
         for (const tab of branchTabs.children) tab.setAttribute("aria-pressed", String(tab === event.currentTarget));
         load();
       },
-    }, branchFlag(id), name)));
+    }, branchFlag(person.branchId), `${BRANCH[person.branchId]} ${person.name}`)));
   const body = h("div", { class: "stack" }, h("div", { class: "card-loading" }, spinner()));
   let seq = 0;
 
@@ -53,7 +51,10 @@ export function renderSettle(el, { me }) {
     body,
   );
 
-  const branchQ = (p) => (isStaff ? "" : `branch=${p?.branchId || pickedBranch}`);
+  const branchQ = (p) => [
+    isStaff ? "" : `branch=${p?.branchId || picked.branchId}`,
+    isStaff && me.correspondentId ? "" : `correspondent=${encodeURIComponent(p?.correspondentId || picked.id || "")}`,
+  ].filter(Boolean).join("&");
   const url = (path, p, extra = "") => {
     const q = [branchQ(p), extra].filter(Boolean).join("&");
     return `/settlements/${encodeURIComponent(p ? p.period : pickedPeriod)}/${path}${q ? `?${q}` : ""}`;
@@ -132,7 +133,7 @@ export function renderSettle(el, { me }) {
       h("td", { class: "cell-action" }, v.rows ? pdfBtn(name, v) : null));
     const core = ACCOUNT_ORDER.map((a) => row(a, detail ? "결재 완료" : `세부내역 '${SHEET[a]}' · 결재 완료`, p.accounts[a] || NO_EVIDENCE));
     const other = new Map(Object.entries(p.other || {}));
-    const configured = p.otherAccounts ? Object.keys(p.otherAccounts) : OTHER_ACCOUNTS_BY_BRANCH.get(p.branchId)?.() || [];
+    const configured = p.otherAccounts ? Object.keys(p.otherAccounts) : otherAccountsOf(p.branchId);
     const otherNames = [...new Set([...configured, ...other.keys()])];
     const otherRows = [...other.values()].reduce((total, item) => total + item.rows, 0);
     const table = (rows, label) => h("table", { class: "table ledger", "aria-label": label },
@@ -147,6 +148,7 @@ export function renderSettle(el, { me }) {
     const referenceConverted = p.converted - (p.financeConverted || 0);
     if (referenceConverted) notes.push(note("warn", "송금 환율 미등록", `${referenceConverted}건은 참고 환율 적용`));
     if (p.noRate) notes.push(note("warn", "환율 미확인", `${p.noRate}건 제외 — 잠시 뒤 다시 시도`));
+    if (p.unassigned) notes.push(note("warn", "특파원 미지정", `${BRANCH[p.branchId] || ""}지국 ${p.unassigned}건 제외 — 증빙 조회에서 특파원 지정`));
 
     const xlsLabel = detail ? "정산내역서 XLSX" : "정산 요청서 XLSX";
     const xlsBtn = h("button", { class: "btn btn-primary", type: "button", disabled: !p.rows }, icon("file"), h("span", {}, xlsLabel));
@@ -176,7 +178,7 @@ export function renderSettle(el, { me }) {
         "section",
         { class: "card card-flush settle-report" },
         h("div", { class: "card-head card-head-pad" }, h("h2", { class: "card-title branch-name" }, branchFlag(p.branchId),
-          `${p.branchName}지국 · ${periodCaption(p.period)}`), h("div", { class: "card-meta" }, p.converted ? `환산 ${p.converted}건 포함` : cur)),
+          `${p.branchName}지국 ${p.correspondentName || ""} 특파원 · ${periodCaption(p.period)}`), h("div", { class: "card-meta" }, p.converted ? `환산 ${p.converted}건 포함` : cur)),
         accounts,
         h("div", { class: "settle-foot" }, notes.length ? h("div", { class: "notes notes-inline" }, notes) : h("span"),
           h("div", { class: "bulk-actions" },
@@ -221,6 +223,7 @@ function remittanceDialog(preview, { currency, rates }, saveRates) {
     h("h2", { id: "remittance-title", class: "modal-title" }, "송금 환율 설정"),
     h("div", { class: "modal-body remittance-body" },
       h("p", { class: "branch-name strong" }, branchFlag(preview.branchId), `${preview.branchName}지국 · ${periodCaption(preview.period)}`),
+      h("p", { class: "muted small" }, "송금 환율은 지국 단위로 저장되어 같은 지국 특파원의 정산에 함께 적용됩니다."),
       h("p", {}, "송금 내역에 적힌 두 통화의 금액을 입력하세요."),
       currency === "USD" ? h("p", { class: "muted small" }, "예시  1 USD = 1,350 KRW") : null,
       editor, status),

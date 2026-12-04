@@ -1,8 +1,8 @@
 // 내 계정 — 역할·지국·계정 종류. 지국 담당자 외 역할은 메뉴가 준비 중임을 안내한다.
-import { api } from "../api.js?v=3cd739c";
-import { ACCT, BRANCH, ROLE, errorText, h } from "../ui.js?v=3cd739c";
-import { motionControl } from "../motion.js?v=3cd739c";
-import { pageHeader } from "./shell.js?v=3cd739c";
+import { api } from "../api.js?v=92966fc";
+import { ACCT, BRANCH, ROLE, errorText, h } from "../ui.js?v=92966fc";
+import { motionControl } from "../motion.js?v=92966fc";
+import { pageHeader } from "./shell.js?v=92966fc";
 
 const PERMS = {
   staff: ["자기 지국 증빙 업로드(관리웹·촬영앱)", "자기 지국 증빙 조회·수정·제출·제출 취소·삭제", "분기 한도 현황 조회", "정산 출력(자기 지국)"],
@@ -39,6 +39,7 @@ export function renderAccount(el, { me }) {
           h("dt", {}, "아이디"), h("dd", {}, me.email || "-"),
           h("dt", {}, "역할"), h("dd", {}, `${ROLE[me.role] || me.role} (${me.role})`),
           h("dt", {}, "지국"), h("dd", {}, me.branchId ? `${BRANCH[me.branchId] || me.branchId}지국` : "전체(본사)"),
+          me.branchId ? [h("dt", {}, "특파원"), h("dd", {}, me.correspondentName || "지정 안 됨(지국 공용 계정)")] : null,
           h("dt", {}, "계정 종류"), h("dd", {}, me.acct ? ACCT[me.acct] || me.acct : "-"),
         ),
         me.acct === "shared"

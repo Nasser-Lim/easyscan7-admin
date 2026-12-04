@@ -71,7 +71,33 @@ export function icon(name, cls = "ic") {
 }
 
 // ── 업무 상수 ──
-export const BRANCH = { newyork: "뉴욕", washington: "워싱턴" };
+// 운영 지국 — 백엔드 accounts.BRANCHES 와 같은 순서. 2026-12-04 파리·베이징·도쿄 개시.
+export const BRANCH = { newyork: "뉴욕", washington: "워싱턴", paris: "파리", beijing: "베이징", tokyo: "도쿄" };
+// 전체 계정으로 업로드하는 지국은 뉴욕뿐 — 나머지는 핵심 3계정만 올리고 기타 계정은 정산 출력에서 다룬다
+export const coreOnlyBranch = (branchId) => Boolean(branchId) && branchId in BRANCH && branchId !== "newyork";
+// 특파원 명단 — 백엔드 accounts.CORRESPONDENTS 와 같게 유지한다(2026-12-04 특파원별 정산 전환).
+// 정산·한도·증빙 조회는 지국이 아니라 특파원 단위. 특파원이 한 명인 지국은 예전 증빙도 그 특파원 것으로 본다.
+export const CORRESPONDENTS = [
+  { id: "kim-hyunwoo", name: "김현우", branchId: "newyork" },
+  { id: "lee-hanseok", name: "이한석", branchId: "washington" },
+  { id: "jeon-byeongnam", name: "전병남", branchId: "washington" },
+  { id: "kwon-youngin", name: "권영인", branchId: "paris" },
+  { id: "han-sangwoo", name: "한상우", branchId: "beijing" },
+  { id: "choi-goun", name: "최고운", branchId: "beijing" },
+  { id: "moon-junmo", name: "문준모", branchId: "tokyo" },
+];
+export const correspondentName = (id) => CORRESPONDENTS.find((c) => c.id === id)?.name || "";
+export const branchCorrespondents = (branchId) => CORRESPONDENTS.filter((c) => c.branchId === branchId);
+// 화면에서 고를 수 있는 특파원 — 특파원 계정은 자기 자신만, 예전 지국 공용 계정은 자기 지국, 본사는 운영 지국 전체
+export function visibleCorrespondents(me) {
+  if (me.role === "staff") return me.correspondentId ? CORRESPONDENTS.filter((c) => c.id === me.correspondentId) : branchCorrespondents(me.branchId);
+  return CORRESPONDENTS.filter((c) => c.branchId in BRANCH);
+}
+// "워싱턴 · 이한석" — 특파원이 정해지지 않은 증빙은 "미지정"
+export function personText(branchId, correspondentId) {
+  const branch = BRANCH[branchId] || branchId || "";
+  return `${branch} · ${correspondentName(correspondentId) || "특파원 미지정"}`;
+}
 export const ACCOUNTS = ["경상비", "취재비", "차량유지비"]; // 한도·AI 검증·결재 대상(세 계정)
 // 그 밖의 계정 — 결재 없이 '보관'으로 제출되고 정산서 시트에 계정별로 합산된다(백엔드 accounts.py 와 같은 목록)
 export const OTHER_ACCOUNTS = [
@@ -104,7 +130,7 @@ export function accountSelect(value, attrs = {}, { blank, branch } = {}) {
   return h("select", { class: "input", ...attrs },
     blank ? opt("", blank) : null,
     h("optgroup", { label: "결재 대상" }, ACCOUNTS.map((a) => opt(a))),
-    branch === "washington" ? null : h("optgroup", { label: NON_REVIEW_ACCOUNT_LABEL }, other.map((a) => opt(a, bureauCatalog?.[a]?.displayName || a))));
+    coreOnlyBranch(branch) ? null : h("optgroup", { label: NON_REVIEW_ACCOUNT_LABEL }, other.map((a) => opt(a, bureauCatalog?.[a]?.displayName || a))));
 }
 export const STATUS = {
   // 이름 규칙: 「지금 처리해야 하는 주체 + 행위」 — 누구 차례인지 바로 보이게
