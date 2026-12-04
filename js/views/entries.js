@@ -1,21 +1,21 @@
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=92966fc";
+import { api } from "../api.js?v=757e8d9";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=92966fc";
+} from "../ui.js?v=757e8d9";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=92966fc";
-import { aiGatePanel } from "../aigate.js?v=92966fc";
-import { branchFlag } from "../branchicons.js?v=92966fc";
-import { branchPersonFilters } from "../personfilter.js?v=92966fc";
-import { createPager } from "../pager.js?v=92966fc";
-import { compactFlow, flowDiagram } from "../flow.js?v=92966fc";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=92966fc";
-import { refreshInboxBadge } from "./inbox.js?v=92966fc";
-import { pageHeader } from "./shell.js?v=92966fc";
+  savedDateRange, unitName } from "../period.js?v=757e8d9";
+import { aiGatePanel } from "../aigate.js?v=757e8d9";
+import { branchFlag } from "../branchicons.js?v=757e8d9";
+import { branchPersonFilters } from "../personfilter.js?v=757e8d9";
+import { createPager } from "../pager.js?v=757e8d9";
+import { compactFlow, flowDiagram } from "../flow.js?v=757e8d9";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=757e8d9";
+import { refreshInboxBadge } from "./inbox.js?v=757e8d9";
+import { pageHeader } from "./shell.js?v=757e8d9";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_GROUPS = { writing: WRITING_STATUSES, review: IN_REVIEW };
@@ -59,13 +59,15 @@ export function renderEntries(el, { me, params, query }) {
   account.insertBefore(nonReviewOption, account.firstElementChild.nextElementSibling);
   const status = select(STATUS_OPTIONS, state.status, { class: "input input-sm", "aria-label": "상태 필터" });
   // 지국·특파원 필터(2026-12-04) — 지국이 바뀌면 서버에서 다시 읽고, 특파원은 받은 목록에서 거른다
+  // '전체 지국' 칸 없이 특파원 칸 하나로 거른다(2026-12-05) — 본사는 전 지국을 받아 화면에서 특파원별로 거른다
   const people = branchPersonFilters(me, state, (next, { branchChanged }) => {
     state.branch = next.branch;
     state.person = next.person;
     pager.reset();
     if (branchChanged) load();
     else paint();
-  });
+  }, { branchSelect: false });
+  if (!isStaff) state.branch = "all";
   const showPerson = !isStaff || !me.correspondentId;
   const search = h("input", { class: "input input-sm", type: "search", placeholder: "가맹점·주문번호·적요 검색", value: state.q });
   const kpiBar = h("div", { class: "kpis kpis-sm entries-kpis", role: "group", "aria-label": "상태 빠른 필터" });

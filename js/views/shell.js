@@ -1,7 +1,7 @@
 // 앱 셸 — 상단 헤더(SBS EASY SCAN 로고), 왼쪽 메뉴, 본문.
-import { logout } from "../api.js?v=92966fc";
-import { ACCT, BRANCH, ROLE, h, icon, tip } from "../ui.js?v=92966fc";
-import { BUILD, VERSION } from "../version.js?v=92966fc";
+import { logout } from "../api.js?v=757e8d9";
+import { ACCT, BRANCH, ROLE, h, icon, tip } from "../ui.js?v=757e8d9";
+import { BUILD, VERSION } from "../version.js?v=757e8d9";
 
 let navLinks = [];
 let activeIcon = "home";

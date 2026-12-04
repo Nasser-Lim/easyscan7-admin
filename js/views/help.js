@@ -1,15 +1,15 @@
 // 도움말 — 결재 흐름, 역할별 안내, 자주 묻는 질문, 현재 AI 적격 정책.
-import { api } from "../api.js?v=92966fc";
-import { ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL, ROLE, chip, clear, dateTime, displayTeamName, h, icon, spinner, policyVer } from "../ui.js?v=92966fc";
-import { BUILD, VERSION } from "../version.js?v=92966fc";
-import { pageHeader } from "./shell.js?v=92966fc";
+import { api } from "../api.js?v=757e8d9";
+import { ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL, ROLE, chip, clear, dateTime, displayTeamName, h, icon, spinner, policyVer } from "../ui.js?v=757e8d9";
+import { BUILD, VERSION } from "../version.js?v=757e8d9";
+import { pageHeader } from "./shell.js?v=757e8d9";
 
 // ── 역할 → 다이어그램 레인 ──
 const LANES = [
   { id: "staff", title: "지국 담당자", sub: "업로드 · 작성 · 제출", step: "증빙 제출", icon: "send", roles: ["staff"] },
-  { id: "ai", title: "AI 1차 검증", sub: "재무팀·보도BIZ팀 정책 자동 적용", step: "AI 검증", icon: "shield", roles: [] },
+  { id: "ai", title: "AI 1차 검증", sub: "회계 정책 위반 감시", step: "AI 검증", icon: "shield", roles: [] },
   { id: "imc", title: "보도BIZ팀", sub: "적격 / 비적격 분류", step: "적격 분류", icon: "list", roles: ["imc"] },
-  { id: "chief", title: "국제부장", sub: "보도본부장 동일 권한", step: "비적격 전결", icon: "user", roles: ["intl_head", "division_head"] },
+  { id: "chief", title: "국제부장", sub: "비적격 게이트키핑", step: "비적격 전결", icon: "user", roles: ["intl_head", "division_head"] },
   { id: "fin", title: "재무팀", sub: "최종 검토 · 결재", step: "최종 결재", icon: "check", roles: ["finance", "admin"] },
 ];
 

@@ -1,8 +1,8 @@
-import { api } from "../api.js?v=92966fc";
-import { branchFlag } from "../branchicons.js?v=92966fc";
+import { api } from "../api.js?v=757e8d9";
+import { branchFlag } from "../branchicons.js?v=757e8d9";
 import { BRANCH, CORRESPONDENTS, branchCorrespondents, chip, clear, confirmDialog, correspondentName, empty, errorText, field, h, icon,
-  select, spinner, toast, updateCatalog } from "../ui.js?v=92966fc";
-import { pageHeader } from "./shell.js?v=92966fc";
+  select, spinner, toast, updateCatalog } from "../ui.js?v=757e8d9";
+import { pageHeader } from "./shell.js?v=757e8d9";
 
 const control = (attrs) => h("input", { class: "input", ...attrs });
 const button = (label, action, primary = false) => h("button", {
@@ -191,7 +191,8 @@ export function renderBureau(el, { me }) {
             h("td", {}, row.disabled ? "정지" : "활성"),
             editable ? h("td", {}, h("div", { class: "bulk-actions" },
               row.disabled ? null : button("비밀번호 설정 링크", () => resetLink(row)),
-              branchCorrespondents(row.branch).length > 1 ? button(row.correspondentId ? "특파원 변경" : "특파원 지정", () => assignStaff(row)) : null,
+              // 특파원 계정의 특파원은 바꾸지 않는다(2026-12-05) — 특파원이 정해지지 않은 공용 계정만 지정
+              !row.correspondentId && branchCorrespondents(row.branch).length > 1 ? button("특파원 지정", () => assignStaff(row)) : null,
               button(row.disabled ? "재활성화" : "정지", () => toggleStaff(row)), removeButton(() => deleteStaff(row)))) : null))))));
     } catch (err) {
       if (request === staffRequest) clear(staffBody).append(h("p", { class: "card-error" }, errorText(err)));
