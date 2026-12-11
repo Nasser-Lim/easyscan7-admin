@@ -1,6 +1,6 @@
 // 결재 흐름 도식 — 증빙 상세 상단에 '지금 어디까지 왔는지'를 한눈에 보여 준다.
 // 지국 제출 → AI 1차 검증 → 보도BIZ팀 분류 → 국제부장 전결(비적격일 때) → 결재 완료 (재무팀 결재는 ERP 전표에서)
-import { h, icon, isCoreAccount } from "./ui.js?v=16b6d70";
+import { h, icon, isCoreAccount } from "./ui.js?v=db009ec";
 
 const NODES = [
   { key: "staff", label: "지국", sub: "작성 · 제출" },

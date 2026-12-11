@@ -1,8 +1,8 @@
-import { api } from "../api.js?v=16b6d70";
-import { branchFlag } from "../branchicons.js?v=16b6d70";
+import { api } from "../api.js?v=db009ec";
+import { branchFlag } from "../branchicons.js?v=db009ec";
 import { BRANCH, CORRESPONDENTS, branchCorrespondents, chip, clear, confirmDialog, correspondentName, empty, errorText, field, h, icon,
-  select, spinner, toast, updateCatalog } from "../ui.js?v=16b6d70";
-import { pageHeader } from "./shell.js?v=16b6d70";
+  select, spinner, toast, updateCatalog } from "../ui.js?v=db009ec";
+import { pageHeader } from "./shell.js?v=db009ec";
 
 const control = (attrs) => h("input", { class: "input", ...attrs });
 const button = (label, action, primary = false) => h("button", {
@@ -176,7 +176,8 @@ export function renderBureau(el, { me }) {
       // 활성 계정이 없는 특파원 — 계정을 발급해야 자기 증빙·정산을 볼 수 있다
       const covered = new Set(accounts.filter((row) => !row.disabled).map((row) => row.correspondentId || soleCorrespondent(row.branch)));
       const missing = CORRESPONDENTS.filter((c) => c.branchId in BRANCH && !covered.has(c.id));
-      clear(staffBody).append(
+      // Element.append 는 null 을 "null" 글자로 넣으므로 빈 항목을 거른다
+      clear(staffBody).append(...[
         missing.length ? h("p", { class: "bureau-staff-missing" }, icon("alert"),
           `계정이 없는 특파원: ${missing.map((c) => `${BRANCH[c.branchId]} ${c.name}`).join(", ")}`) : null,
         accounts.length === 0 ? empty("표시할 담당자 계정이 없습니다") :
@@ -193,7 +194,7 @@ export function renderBureau(el, { me }) {
               row.disabled ? null : button("비밀번호 설정 링크", () => resetLink(row)),
               // 특파원 계정의 특파원은 바꾸지 않는다(2026-12-05) — 특파원이 정해지지 않은 공용 계정만 지정
               !row.correspondentId && branchCorrespondents(row.branch).length > 1 ? button("특파원 지정", () => assignStaff(row)) : null,
-              button(row.disabled ? "재활성화" : "정지", () => toggleStaff(row)), removeButton(() => deleteStaff(row)))) : null))))));
+              button(row.disabled ? "재활성화" : "정지", () => toggleStaff(row)), removeButton(() => deleteStaff(row)))) : null)))))].filter(Boolean));
     } catch (err) {
       if (request === staffRequest) clear(staffBody).append(h("p", { class: "card-error" }, errorText(err)));
     }
