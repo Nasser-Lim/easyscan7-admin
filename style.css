@@ -994,7 +994,6 @@ select.input { padding-right: 28px; }
 .dg-node.n-staff rect { stroke: #7c8aa0; }
 .dg-node.n-imc rect { stroke: var(--sbs-sky); fill: var(--sbs-sky-50); }
 .dg-node.n-chief rect { stroke: #7b5cc4; fill: #f4f0fc; }
-.dg-node.n-fin rect { stroke: var(--sbs-blue); fill: #eaf1f9; }
 .dg-node.n-ok rect { stroke: var(--ok); fill: var(--ok-50); }
 .dg-node.n-bad rect { stroke: var(--bad); fill: var(--bad-50); }
 .dg-line { fill: none; stroke: #6b7a90; stroke-width: 2; }

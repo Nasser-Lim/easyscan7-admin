@@ -1,44 +1,38 @@
 // 결재함 — 내 역할이 처리할 단계의 증빙(전 지국). 건별 또는 선택한 여러 건을 결재한다.
-import { api } from "../api.js?v=e21fe5f";
+import { api } from "../api.js?v=16b6d70";
 import {
   BRANCH, ELIGIBILITY, personText, REVIEW_OUTCOME, ROLE, amountEditNote, chip, clear, confirmDialog, dateText, dateTime, displayTeamName, empty, errorText, h, icon, metricTile, mobileDisclosure, mobileReceiptCard, money,
   promptDialog, quarterLabel, resubmittedBadge, select, spinner, statusChip, toast,
-} from "../ui.js?v=e21fe5f";
-import { isPeriodOf, periodOfEntry, periodControls, savedDateRange, unitName } from "../period.js?v=e21fe5f";
-import { aiGateMark } from "../aigate.js?v=e21fe5f";
-import { compactFlow } from "../flow.js?v=e21fe5f";
-import { createPager } from "../pager.js?v=e21fe5f";
-import { openDrawer, personCell } from "./entries.js?v=e21fe5f";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=e21fe5f";
-import { pageHeader, setNavBadge } from "./shell.js?v=e21fe5f";
+} from "../ui.js?v=16b6d70";
+import { isPeriodOf, periodOfEntry, periodControls, savedDateRange, unitName } from "../period.js?v=16b6d70";
+import { aiGateMark } from "../aigate.js?v=16b6d70";
+import { compactFlow } from "../flow.js?v=16b6d70";
+import { createPager } from "../pager.js?v=16b6d70";
+import { openDrawer, personCell } from "./entries.js?v=16b6d70";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=16b6d70";
+import { pageHeader, setNavBadge } from "./shell.js?v=16b6d70";
 
 const ROLE_GUIDE = {
-  imc: "제출된 증빙을 원본과 대조해 적격 / 비적격으로 분류합니다. 적격은 재무팀으로, 비적격(사유 필수)은 국제부장 전결로 올라갑니다.",
-  intl_head: "보도BIZ팀이 비적격으로 분류한 증빙입니다. 승인하면 재무팀 최종 검토로, 불승인하면 지급하지 않고 종결됩니다.",
-  division_head: "보도BIZ팀이 비적격으로 분류한 증빙입니다. 승인하면 재무팀 최종 검토로, 불승인하면 지급하지 않고 종결됩니다.",
-  finance: "결재선을 거친 증빙을 최종 검토하고 결재합니다. 문제가 있으면 사유를 적어 지국으로 반려합니다.",
-  admin: "재무팀 최종 검토 단계 증빙입니다.",
+  imc: "제출된 증빙을 원본과 대조해 적격 / 비적격으로 분류합니다. 적격은 바로 결재 완료되고, 비적격(사유 필수)은 국제부장 전결로 올라갑니다.",
+  intl_head: "보도BIZ팀이 비적격으로 분류한 증빙입니다. 승인하면 결재 완료되고, 불승인하면 지급하지 않고 종결됩니다.",
+  division_head: "보도BIZ팀이 비적격으로 분류한 증빙입니다. 승인하면 결재 완료되고, 불승인하면 지급하지 않고 종결됩니다.",
 };
-const APPROVE_TO_FINANCE = "재무팀 최종 검토로 보냅니다.";
+const APPROVE_DONE = "결재를 완료합니다.";
 const RETURN = {
   label: "반려 판정", icon: "return", body: { action: "return" }, reason: "반려 사유",
   outcome: REVIEW_OUTCOME.return, danger: true,
 };
 const BULK = {
   submitted: { roles: ["imc"], actions: [
-    { label: "적격 판정", icon: "check", primary: true, body: { action: "approve", eligibility: "eligible" }, outcome: APPROVE_TO_FINANCE },
+    { label: "적격 판정", icon: "check", primary: true, body: { action: "approve", eligibility: "eligible" }, outcome: APPROVE_DONE },
     { label: "비적격 판정", icon: "alert", body: { action: "approve", eligibility: "ineligible" }, reason: "비적격 사유",
       outcome: "국제부장·보도본부장 전결 단계로 보냅니다." },
     RETURN,
   ] },
   chief_review: { roles: ["intl_head", "division_head"], actions: [
-    { label: "승인", icon: "check", primary: true, body: { action: "approve" }, outcome: APPROVE_TO_FINANCE },
+    { label: "승인", icon: "check", primary: true, body: { action: "approve" }, outcome: APPROVE_DONE },
     { label: "불승인", icon: "x", body: { action: "reject" }, reason: "불승인 사유",
       outcome: REVIEW_OUTCOME.reject, danger: true },
-    RETURN,
-  ] },
-  finance_review: { roles: ["finance", "admin"], actions: [
-    { label: "최종 결재", icon: "check", primary: true, body: { action: "approve" }, outcome: "선택한 증빙의 결재를 완료합니다." },
     RETURN,
   ] },
 };

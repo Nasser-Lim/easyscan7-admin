@@ -1,13 +1,12 @@
 // 결재 흐름 도식 — 증빙 상세 상단에 '지금 어디까지 왔는지'를 한눈에 보여 준다.
-// 지국 제출 → AI 1차 검증 → 보도BIZ팀 분류 → 국제부장 전결(비적격일 때) → 재무팀 최종 결재
-import { h, icon, isCoreAccount } from "./ui.js?v=e21fe5f";
+// 지국 제출 → AI 1차 검증 → 보도BIZ팀 분류 → 국제부장 전결(비적격일 때) → 결재 완료 (재무팀 결재는 ERP 전표에서)
+import { h, icon, isCoreAccount } from "./ui.js?v=16b6d70";
 
 const NODES = [
   { key: "staff", label: "지국", sub: "작성 · 제출" },
   { key: "ai", label: "AI 검증", sub: "1차 적격" },
   { key: "imc", label: "보도BIZ팀", sub: "적격 분류", from: "submitted" },
   { key: "chief", label: "국제부장", sub: "전결", from: "chief_review" },
-  { key: "fin", label: "재무팀", sub: "최종 결재", from: "finance_review" },
 ];
 
 const shortDate = (at) => (at ? at.slice(5, 10).replace("-", ".") : "");
@@ -24,7 +23,7 @@ export function flowState(e) {
   const aiReturned = st === "returned" && e.returnedBy === "ai";
   // 사람이 반려했다면 반려한 단계까지는 지나온 것으로 그린다
   const retFrom = st === "returned" && !aiReturned ? [...list].reverse().find((a) => a.action === "return")?.from : null;
-  const idx = retFrom ? { submitted: 2, chief_review: 3, finance_review: 4 }[retFrom] ?? 0 : { draft: 0, flagged: 0, returned: 0, submitted: 2, chief_review: 3, finance_review: 4, approved: 5, rejected: 3 }[st] ?? 0;
+  const idx = retFrom ? { submitted: 2, chief_review: 3 }[retFrom] ?? 0 : { draft: 0, flagged: 0, returned: 0, submitted: 2, chief_review: 3, approved: 4, rejected: 3 }[st] ?? 0;
 
   const nodes = NODES.map((n, i) => {
     let state = i < idx ? "done" : i === idx ? "current" : "todo";
@@ -64,7 +63,6 @@ export function flowState(e) {
     }
     return { ...n, state, note };
   });
-  if (st === "approved") nodes[4].note = shortDate(lastAt(list, "finance_review")?.at) || "완료";
 
   const summary =
     {
@@ -73,8 +71,7 @@ export function flowState(e) {
       returned: ["반려", aiReturned ? "AI 1차 검증에서 자동 반려되었습니다 — 소명하거나 고쳐서 다시 제출" : "반려되었습니다 — 지국에서 고쳐서 다시 제출", "bad"],
       submitted: ["보도BIZ팀 적격 분류 대기", "다음: 보도BIZ팀이 적격 · 비적격을 분류합니다", "info"],
       chief_review: ["국제부장 전결 대기", "비적격 증빙이라 국제부장 전결이 필요합니다", "info"],
-      finance_review: ["재무팀 최종 결재 대기", "다음: 재무팀이 최종 결재합니다", "info"],
-      approved: ["결재 완료", "재무팀 최종 결재까지 끝났습니다", "ok"],
+      approved: ["결재 완료", "결재선을 모두 거쳐 결재가 끝났습니다", "ok"],
       rejected: ["불승인", "국제부장이 불승인해 지급하지 않습니다", "bad"],
     }[st] || [st, "", "muted"];
   return { nodes, summary };

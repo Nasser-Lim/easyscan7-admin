@@ -140,7 +140,6 @@ export const STATUS = {
   returned: { label: "지국 수정 필요(반려)", cls: "chip-bad" },
   submitted: { label: "보도BIZ팀 결재중", cls: "chip-info" },
   chief_review: { label: "국제부장 결재중", cls: "chip-info" },
-  finance_review: { label: "재무팀 결재중", cls: "chip-info" },
   approved: { label: "결재 완료", cls: "chip-ok" },
   rejected: { label: "국제부장 불승인", cls: "chip-bad" },
   filed: { label: "보관 완료", cls: "chip-ok" },
@@ -149,7 +148,7 @@ export const STATUS = {
 // 상태 묶음 — 백엔드 services/workflow.py 와 같은 규칙
 export const WRITING_STATUSES = new Set(["draft", "flagged"]);
 export const STAFF_EDITABLE = new Set([...WRITING_STATUSES, "returned"]);
-export const IN_REVIEW = new Set(["submitted", "chief_review", "finance_review"]);
+export const IN_REVIEW = new Set(["submitted", "chief_review"]);
 export const FINAL = new Set(["approved", "rejected", "deleted"]);
 export const ELIGIBILITY = { eligible: ["적격", "ok"], ineligible: ["비적격", "bad"] };
 export const REVIEWER_ROLES = new Set(["imc", "intl_head", "division_head", "finance", "admin"]);
@@ -298,7 +297,7 @@ export function bytes(n) {
 // ── 공통 컴포넌트 ──
 const STATUS_ICON = {
   draft: "edit", flagged: "alert", returned: "return", submitted: "clock", chief_review: "clock",
-  finance_review: "clock", approved: "check", rejected: "x", filed: "file", deleted: "trash",
+  approved: "check", rejected: "x", filed: "file", deleted: "trash",
 };
 export function statusChip(status) {
   const s = STATUS[status] || { label: status || "—", cls: "chip-neutral" };

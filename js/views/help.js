@@ -1,8 +1,8 @@
 // 도움말 — 결재 흐름, 역할별 안내, 자주 묻는 질문, 현재 AI 적격 정책.
-import { api } from "../api.js?v=e21fe5f";
-import { ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL, ROLE, chip, clear, dateTime, displayTeamName, h, icon, spinner, policyVer } from "../ui.js?v=e21fe5f";
-import { BUILD, VERSION } from "../version.js?v=e21fe5f";
-import { pageHeader } from "./shell.js?v=e21fe5f";
+import { api } from "../api.js?v=16b6d70";
+import { ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL, ROLE, chip, clear, dateTime, displayTeamName, h, icon, spinner, policyVer } from "../ui.js?v=16b6d70";
+import { BUILD, VERSION } from "../version.js?v=16b6d70";
+import { pageHeader } from "./shell.js?v=16b6d70";
 
 // ── 역할 → 다이어그램 레인 ──
 const LANES = [
@@ -10,16 +10,15 @@ const LANES = [
   { id: "ai", title: "AI 1차 검증", sub: "회계 정책 위반 감시", step: "AI 검증", icon: "shield", roles: [] },
   { id: "imc", title: "보도BIZ팀", sub: "적격 / 비적격 분류", step: "적격 분류", icon: "list", roles: ["imc"] },
   { id: "chief", title: "국제부장", sub: "비적격 게이트키핑", step: "비적격 전결", icon: "user", roles: ["intl_head", "division_head"] },
-  { id: "fin", title: "재무팀", sub: "최종 검토 · 결재", step: "최종 결재", icon: "check", roles: ["finance", "admin"] },
 ];
 
 const MY_TASK = {
   staff: "AI가 읽은 날짜·금액·적요를 원본과 맞춰 보고 제출하세요. 반려된 증빙은 사유를 확인해 수정하거나 소명한 뒤 다시 제출할 수 있습니다.",
-  imc: "원본과 AI 판정 근거를 확인해 적격·비적격을 분류하세요. 적격 증빙은 재무팀으로, 비적격 증빙은 사유와 함께 국제부장에게 보냅니다.",
-  intl_head: "비적격 증빙의 사유를 확인해 전결하세요. 승인하면 재무팀에 넘어가고, 불승인하면 종결됩니다.",
-  division_head: "국제부장과 같은 권한으로 비적격 증빙을 전결합니다. 승인하면 재무팀에 넘어가고, 불승인하면 종결됩니다.",
-  finance: "원본과 정산 금액을 최종 확인한 뒤 결재하세요. 결재 완료분은 정산 출력에서 받을 수 있습니다.",
-  admin: "재무팀과 같은 최종 검토 단계를 처리할 수 있고, 지국별 분기 한도와 AI 적격 정책을 설정합니다.",
+  imc: "원본과 AI 판정 근거를 확인해 적격·비적격을 분류하세요. 적격 증빙은 바로 결재 완료되고, 비적격 증빙은 사유와 함께 국제부장에게 보냅니다.",
+  intl_head: "비적격 증빙의 사유를 확인해 전결하세요. 승인하면 결재 완료되고, 불승인하면 종결됩니다.",
+  division_head: "국제부장과 같은 권한으로 비적격 증빙을 전결합니다. 승인하면 결재 완료되고, 불승인하면 종결됩니다.",
+  finance: "결재 단계는 없습니다(재무팀 결재는 ERP 전표에서). 증빙 조회, 결재 진행 중 금액 정정, 한도·정산 설정, 송금 환율 입력, AI 적격 정책 관리를 맡습니다.",
+  admin: "지국별 분기 한도와 AI 적격 정책을 설정합니다.",
 };
 
 const FAQ = [
@@ -28,16 +27,16 @@ const FAQ = [
   ["AI 적격 정책은 누가 정하나요?", "보도BIZ팀과 재무팀이 함께 관리합니다. 적용 중인 기준은 이 화면의 [현재 AI 적격 정책]에서 확인할 수 있습니다."],
   ["반려되면 어떻게 되나요?", "어느 결재 단계에서든 사유를 적어 지국으로 반려할 수 있습니다. 증빙 상세 맨 위에 반려 사유가 표시되고, 지국 담당자가 고쳐서 다시 제출하면 보도BIZ팀 분류부터 다시 시작합니다. 지난 결재 이력은 증빙에 그대로 남습니다."],
   ["분기 한도를 넘으면 제출할 수 없나요?", "제출은 됩니다. 한도를 넘은 금액만큼이 비적격으로 처리되고, 그런 증빙은 보도BIZ팀이 적격으로 분류할 수 없어 국제부장 전결을 거칩니다. 한도는 보도BIZ팀이 지국·계정별로 설정합니다."],
-  ["결재가 끝난 증빙의 한도 금액이 바뀌기도 하나요?", "아니요. 국제부장·재무팀 단계로 넘어간 증빙과 결재 완료 증빙은 그때의 적격/비적격 금액이 고정됩니다(재무팀이 금액을 고치면 다시 계산). 아직 보도BIZ팀이 분류하기 전인 증빙은 한도를 바꾸면 새 한도로 다시 계산됩니다. 나중에 앞선 날짜의 영수증이 들어오면 그 영수증이 남은 한도를 쓰고, 한도가 찼다면 그 영수증이 비적격이 됩니다."],
+  ["결재가 끝난 증빙의 한도 금액이 바뀌기도 하나요?", "아니요. 국제부장 단계로 넘어간 증빙과 결재 완료 증빙은 그때의 적격/비적격 금액이 고정됩니다(재무팀이 금액을 고치면 다시 계산). 아직 보도BIZ팀이 분류하기 전인 증빙은 한도를 바꾸면 새 한도로 다시 계산됩니다. 나중에 앞선 날짜의 영수증이 들어오면 그 영수증이 남은 한도를 쓰고, 한도가 찼다면 그 영수증이 비적격이 됩니다."],
   ["원화 영수증은 한도에 들어가나요?", "한도 판정에는 들어가지 않습니다. 지국 통화(뉴욕은 달러)와 다른 통화 영수증은 한도 현황에 현재 환율로 환산해 '참고용'으로만 더해 보이고, 적격/비적격 계산에서는 빠집니다. 환산액은 정산 시점 환율과 다를 수 있습니다."],
   ["정산 분기는 어떻게 정해지나요?", "영수증 사용일이 속한 분기로 자동 지정됩니다. 다른 분기에 정산해야 하면 지국 담당자가 증빙에서 분기를 직접 바꿀 수 있고, 직접 바꾼 분기는 사용일을 고쳐도 따라 바뀌지 않습니다."],
-  ["제출한 증빙을 고치고 싶어요.", "보도BIZ팀이 분류하기 전(보도BIZ팀 결재중)이면 증빙을 열어 [제출 취소]로 되돌린 뒤 고쳐서 다시 제출하세요. 이미 분류됐다면 수정할 수 없으니 보도BIZ팀·국제부장·재무팀에 반려를 요청하세요. 반려되면 다시 고쳐서 제출할 수 있습니다."],
+  ["제출한 증빙을 고치고 싶어요.", "보도BIZ팀이 분류하기 전(보도BIZ팀 결재중)이면 증빙을 열어 [제출 취소]로 되돌린 뒤 고쳐서 다시 제출하세요. 이미 분류됐다면 수정할 수 없으니 보도BIZ팀·국제부장에 반려를 요청하세요. 반려되면 다시 고쳐서 제출할 수 있습니다."],
   ["결재를 잘못 눌렀어요.", "각 팀은 자기 팀이 마지막으로 한 결재(승인·분류·불승인)를 다음 단계가 처리하기 전까지 증빙 상세의 [내 결재 취소]로 되돌릴 수 있습니다. 취소하면 직전 단계로 돌아가고 이력에 남습니다. 다음 단계가 이미 처리했다면 그 담당자에게 반려를 요청하세요."],
   ["촬영만 하고 제출하지 않으면 어떻게 되나요?", "사진과 수정값은 촬영앱 초안에 저장됩니다. 이어쓰기 링크에서 작성한 내용을 불러올 수 있고, 최종 제출하면 관리웹 증빙 목록에 등록됩니다."],
   ["월별 정산과 분기별 정산 중 무엇으로 하나요?", "보도BIZ팀·재무팀이 '한도·정산 설정'에서 정합니다. 바꾸면 증빙 조회·결재함·한도·정산 출력이 그 단위로 바뀝니다. 한도는 분기 값으로 저장하고 월별이면 분기 ÷ 3 으로 계산합니다. 기간은 영수증 사용일 기준이며 증빙에서 직접 바꿀 수 있습니다."],
   ["비결재 증빙은 어떻게 올리나요?", `계정 목록의 ‘${NON_REVIEW_ACCOUNT_LABEL}’에서 통신비·급여·임차료 등 해당 계정을 골라 올리세요. 판독 후 자동 보관되며, 검토가 필요한 건은 증빙 상세에서 원본을 확인하고 보관하세요.`],
   ["전표에 붙일 증빙은 어떻게 받나요?", "'정산 출력'에서 계정별 [증빙 PDF]를 누르면 원본을 엑셀과 같은 번호·순서로 한 쪽에 한 장씩 모은 PDF 를 받습니다."],
-  ["여기서 말하는 '결재'는 ERP 전표 결재인가요?", "아니요. 이 시스템 안의 결재(보도BIZ팀 분류 → 국제부장 전결 → 재무팀 최종 결재)입니다. ERP 전표 결재는 별도로 진행합니다."],
+  ["여기서 말하는 '결재'는 ERP 전표 결재인가요?", "아니요. 이 시스템 안의 결재(보도BIZ팀 분류 → 국제부장 전결)입니다. 재무팀 결재는 이 시스템에서 하지 않고 ERP 전표 결재에서 진행합니다."],
   ["정산 엑셀은 어떻게 받나요?", "왼쪽 '정산 출력' 메뉴에서 기간을 고르고 [엑셀 내려받기]를 누르세요(지국 담당자·보도BIZ팀·재무팀). 재무팀 양식 그대로 정산서 시트(규정액·기타 계정 합계 자동 집계)와 세부내역 3개 시트(결재 완료분)가 나옵니다. 원화 등은 현재 환율로 환산해 넣고 세부사용내역에 원래 금액을 적습니다."],
   ["같은 영수증을 두 번 올렸어요.", "같은 파일이거나 같은 주문·같은 날짜·같은 금액·같은 가게로 판단되면 새 증빙을 만들지 않고 기존 증빙에 합쳐지고, 증빙에 알림이 남습니다."],
 ];
@@ -68,7 +67,7 @@ const label = (x, y, text, cls = "") => s("text", { x, y, class: `dg-label ${cls
 
 function diagram(role) {
   const mine = LANES.findIndex((l) => l.roles.includes(role));
-  const X = 430; // 중앙 열 (제출·분류·비적격 전결·최종 검토)
+  const X = 430; // 중앙 열 (제출·분류·비적격 전결)
   const defs = s("defs", {}, ...[["arr", "dg-head"], ["arr-ok", "dg-head ok"], ["arr-bad", "dg-head bad"], ["arr-back", "dg-head back"], ["arr-ai", "dg-head ai"]].map(([id, cls]) =>
     s("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, s("path", { d: "M0 0 L10 5 L0 10 z", class: cls }))));
 
@@ -80,31 +79,29 @@ function diagram(role) {
       s("text", { x: 14, y: laneY(i) + 76, class: "dg-lane-sub" }, l.sub),
       i === mine ? s("text", { x: 14, y: laneY(i) + 100, class: "dg-lane-me" }, "◀ 내 업무") : null));
 
-  // 레인: 0 지국 · 1 AI · 2 보도BIZ팀 · 3 국제부장 · 4 재무팀
-  const [ST, AI, IMC, CH, FIN] = [0, 1, 2, 3, 4];
+  // 레인: 0 지국 · 1 AI · 2 보도BIZ팀 · 3 국제부장
+  const [ST, AI, IMC, CH] = [0, 1, 2, 3];
   const lines = [
     path(`M380 ${cy(ST)} H${X}`), // 작성 → 제출
     path(`M${X + 90} ${nodeY(ST) + NODE.h} V${nodeY(AI)}`), // 제출 → AI 검증
     path(`M${X + 90} ${nodeY(AI) + NODE.h} V${nodeY(IMC)}`, "ok"), // 통과·소명 → 분류
     path(`M${X + 90} ${nodeY(IMC) + NODE.h} V${nodeY(CH)}`, "bad"), // 비적격 → 국제부장
     path(`M${X + 180} ${cy(CH)} H760`, "bad"), // 불승인
-    path(`M${X + 40} ${nodeY(CH) + NODE.h} V${nodeY(FIN)}`, "ok"), // 국제부장 승인 → 재무
-    path(`M${X + 180} ${cy(IMC)} H985 V${laneY(FIN) + 10} H${X + 140} V${nodeY(FIN)}`, "ok"), // 적격 → 재무팀
-    path(`M${X + 180} ${cy(FIN)} H760`, "ok"), // 최종 결재 → 완료
-    // 반려 — AI(자동)·보도BIZ팀·국제부장·재무팀에서 왼쪽 통로(x=172)를 타고 지국 담당자로
-    s("path", { d: `M${X} ${cy(FIN)} H172 V${cy(ST)} H200`, class: "dg-line back", "marker-end": "url(#arr-back)" }),
-    s("path", { d: `M${X} ${cy(CH)} H172`, class: "dg-line back" }),
+    path(`M${X + 180} ${nodeY(CH) + 14} H985 V${cy(IMC)} H${760 + NODE.w}`, "ok"), // 국제부장 승인 → 완료
+    path(`M${X + 180} ${cy(IMC)} H760`, "ok"), // 적격 → 완료
+    // 반려 — AI(자동)·보도BIZ팀·국제부장에서 왼쪽 통로(x=172)를 타고 지국 담당자로
+    s("path", { d: `M${X} ${cy(CH)} H172 V${cy(ST)} H200`, class: "dg-line back", "marker-end": "url(#arr-back)" }),
     s("path", { d: `M${X} ${cy(IMC)} H172`, class: "dg-line back" }),
     s("path", { d: `M${X} ${cy(AI)} H172`, class: "dg-line back" }), // AI 자동 반려
     ...[cy(AI), cy(IMC), cy(CH)].map((y) => s("circle", { cx: 172, cy: y, r: 4, class: "dg-dot back" })),
   ];
   const labels = [
     label(X + 98, nodeY(AI) + NODE.h + 36, "통과 · 소명", "ok"),
-    label(700, cy(IMC) - 8, "적격 → 재무팀", "ok"), label(X + 98, nodeY(IMC) + NODE.h + 36, "비적격", "bad"),
+    label(700, cy(IMC) - 8, "적격 → 결재 완료", "ok"), label(X + 98, nodeY(IMC) + NODE.h + 36, "비적격", "bad"),
     label(695, cy(CH) - 8, "불승인", "bad"), label(X + 48, nodeY(CH) + NODE.h + 36, "승인", "ok"),
-    label(695, cy(FIN) - 8, "최종 결재", "ok"), label(765, laneY(FIN) + 2, "적격 분류 완료", "ok"),
+    label(820, nodeY(CH) + 6, "승인 → 결재 완료", "ok"),
     label(215, cy(AI) - 8, "정책 위반 → 자동 반려 (소명 시 통과)", "back"),
-    label(250, cy(IMC) - 8, "반려 (사유 필수)", "back"), label(250, cy(CH) - 8, "반려 (사유 필수)", "back"), label(250, cy(FIN) - 8, "반려 (사유 필수)", "back"),
+    label(250, cy(IMC) - 8, "반려 (사유 필수)", "back"), label(250, cy(CH) - 8, "반려 (사유 필수)", "back"),
   ];
   const nodes = [
     node(200, ST, "① 업로드 · 작성", "지국 작성중", "n-staff"),
@@ -113,10 +110,9 @@ function diagram(role) {
     node(X, IMC, "④ 적격 분류", "보도BIZ팀 결재중", "n-imc"),
     node(X, CH, "⑤ 비적격 전결", "국제부장 결재중", "n-chief"),
     node(760, CH, "불승인 · 종결", "지급하지 않음", "n-bad"),
-    node(X, FIN, "⑥ 최종 검토", "재무팀 결재중", "n-fin"),
-    node(760, FIN, "결재 완료", "정산 출력에 포함", "n-ok"),
+    node(760, IMC, "결재 완료", "정산 출력에 포함", "n-ok"),
   ];
-  return s("svg", { class: "dg", viewBox: `0 0 ${W} ${LANES.length * LANE_H}`, role: "img", "aria-label": "EASY SCAN 결재선 다이어그램: 지국 제출, AI 1차 적격 검증(정책 위반이면 자동 반려, 소명하면 통과), 보도BIZ팀 적격 분류, 적격은 재무팀 최종 결재, 비적격은 국제부장 전결 후 재무팀 최종 결재" },
+  return s("svg", { class: "dg", viewBox: `0 0 ${W} ${LANES.length * LANE_H}`, role: "img", "aria-label": "EASY SCAN 결재선 다이어그램: 지국 제출, AI 1차 적격 검증(정책 위반이면 자동 반려, 소명하면 통과), 보도BIZ팀 적격 분류, 적격은 결재 완료, 비적격은 국제부장 전결 후 결재 완료" },
     defs, lanes, lines, nodes, labels);
 }
 
