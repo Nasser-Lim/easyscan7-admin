@@ -1,6 +1,6 @@
 // 결재 흐름 도식 — 증빙 상세 상단에 '지금 어디까지 왔는지'를 한눈에 보여 준다.
 // 지국 제출 → AI 1차 검증 → 보도BIZ팀 분류 → 국제부장 전결(비적격일 때) → 결재 완료 (재무팀 결재는 ERP 전표에서)
-import { h, icon, isCoreAccount } from "./ui.js?v=db009ec";
+import { h, icon, isCoreAccount } from "./ui.js?v=dcad6e7";
 
 const NODES = [
   { key: "staff", label: "지국", sub: "작성 · 제출" },
@@ -102,7 +102,7 @@ export function flowDiagram(e) {
   return h(
     "section",
     { class: `flow flow-${tone}`, "aria-label": "결재 흐름" },
-    h("div", { class: "flow-head" }, h("span", { class: "flow-now" }, title), h("span", { class: "flow-hint" }, hint)),
+    h("div", { class: "flow-head" }, h("span", { class: "flow-caption" }, icon("list"), "결재 진행"), h("span", { class: "flow-now", title: hint }, title)),
     h(
       "ol",
       { class: "flow-track" },
@@ -110,9 +110,9 @@ export function flowDiagram(e) {
         h(
           "li",
           { class: `fn fn-${n.state}`, "aria-current": n.state === "current" ? "step" : null },
-          h("span", { class: "fn-dot", "aria-hidden": "true" }, n.state === "done" ? icon("check") : n.state === "bad" ? icon("x") : n.state === "skip" ? "–" : n.state === "current" ? h("i", {}) : null),
-          h("span", { class: "fn-label" }, n.label, n.sub ? h("small", {}, n.sub) : null),
-          h("span", { class: "fn-note" }, n.note || " "),
+          h("span", { class: "fn-dot", "aria-hidden": "true" }, n.state === "done" ? icon("check") : n.state === "bad" ? icon("x") : n.state === "skip" ? "–" : icon(STEP_ICON[n.key])),
+          h("span", { class: "fn-label" }, n.label),
+          h("span", { class: "fn-note" }, n.note || STEP_STATE[n.state]),
         ),
       ),
     ),

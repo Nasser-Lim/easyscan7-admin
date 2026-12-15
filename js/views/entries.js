@@ -1,21 +1,21 @@
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=db009ec";
+import { api } from "../api.js?v=dcad6e7";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=db009ec";
+} from "../ui.js?v=dcad6e7";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=db009ec";
-import { aiGatePanel } from "../aigate.js?v=db009ec";
-import { branchFlag } from "../branchicons.js?v=db009ec";
-import { branchPersonFilters } from "../personfilter.js?v=db009ec";
-import { createPager } from "../pager.js?v=db009ec";
-import { compactFlow, flowDiagram } from "../flow.js?v=db009ec";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=db009ec";
-import { refreshInboxBadge } from "./inbox.js?v=db009ec";
-import { pageHeader } from "./shell.js?v=db009ec";
+  savedDateRange, unitName } from "../period.js?v=dcad6e7";
+import { aiGatePanel } from "../aigate.js?v=dcad6e7";
+import { branchFlag } from "../branchicons.js?v=dcad6e7";
+import { branchPersonFilters } from "../personfilter.js?v=dcad6e7";
+import { createPager } from "../pager.js?v=dcad6e7";
+import { compactFlow, flowDiagram } from "../flow.js?v=dcad6e7";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=dcad6e7";
+import { refreshInboxBadge } from "./inbox.js?v=dcad6e7";
+import { pageHeader } from "./shell.js?v=dcad6e7";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_GROUPS = { writing: WRITING_STATUSES, review: IN_REVIEW };

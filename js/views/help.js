@@ -1,24 +1,16 @@
 // 도움말 — 결재 흐름, 역할별 안내, 자주 묻는 질문, 현재 AI 적격 정책.
-import { api } from "../api.js?v=db009ec";
-import { ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL, ROLE, chip, clear, dateTime, displayTeamName, h, icon, spinner, policyVer } from "../ui.js?v=db009ec";
-import { BUILD, VERSION } from "../version.js?v=db009ec";
-import { pageHeader } from "./shell.js?v=db009ec";
-
-// ── 역할 → 다이어그램 레인 ──
-const LANES = [
-  { id: "staff", title: "지국 담당자", sub: "업로드 · 작성 · 제출", step: "증빙 제출", icon: "send", roles: ["staff"] },
-  { id: "ai", title: "AI 1차 검증", sub: "회계 정책 위반 감시", step: "AI 검증", icon: "shield", roles: [] },
-  { id: "imc", title: "보도BIZ팀", sub: "적격 / 비적격 분류", step: "적격 분류", icon: "list", roles: ["imc"] },
-  { id: "chief", title: "국제부장", sub: "비적격 게이트키핑", step: "비적격 전결", icon: "user", roles: ["intl_head", "division_head"] },
-];
+import { api } from "../api.js?v=dcad6e7";
+import { ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL, ROLE, chip, clear, dateTime, displayTeamName, h, icon, spinner, policyVer } from "../ui.js?v=dcad6e7";
+import { BUILD, VERSION } from "../version.js?v=dcad6e7";
+import { pageHeader } from "./shell.js?v=dcad6e7";
 
 const MY_TASK = {
-  staff: "AI가 읽은 날짜·금액·적요를 원본과 맞춰 보고 제출하세요. 반려된 증빙은 사유를 확인해 수정하거나 소명한 뒤 다시 제출할 수 있습니다.",
-  imc: "원본과 AI 판정 근거를 확인해 적격·비적격을 분류하세요. 적격 증빙은 바로 결재 완료되고, 비적격 증빙은 사유와 함께 국제부장에게 보냅니다.",
-  intl_head: "비적격 증빙의 사유를 확인해 전결하세요. 승인하면 결재 완료되고, 불승인하면 종결됩니다.",
-  division_head: "국제부장과 같은 권한으로 비적격 증빙을 전결합니다. 승인하면 결재 완료되고, 불승인하면 종결됩니다.",
-  finance: "결재 단계는 없습니다(재무팀 결재는 ERP 전표에서). 증빙 조회, 결재 진행 중 금액 정정, 한도·정산 설정, 송금 환율 입력, AI 적격 정책 관리를 맡습니다.",
-  admin: "지국별 분기 한도와 AI 적격 정책을 설정합니다.",
+  staff: "원본 확인 → 적요 작성 → 제출",
+  imc: "원본·AI 판정 확인 → 적격 / 비적격 분류",
+  intl_head: "비적격 사유 확인 → 승인 / 불승인",
+  division_head: "비적격 사유 확인 → 승인 / 불승인",
+  finance: "증빙 조회 · 금액 정정 · 한도·환율 · AI 정책",
+  admin: "계정·권한 · AI 사용량 · 운영 설정",
 };
 
 const FAQ = [
@@ -41,79 +33,34 @@ const FAQ = [
   ["같은 영수증을 두 번 올렸어요.", "같은 파일이거나 같은 주문·같은 날짜·같은 금액·같은 가게로 판단되면 새 증빙을 만들지 않고 기존 증빙에 합쳐지고, 증빙에 알림이 남습니다."],
 ];
 
-// ── SVG 헬퍼 (CSP 때문에 style 속성 대신 클래스·SVG 속성만 사용) ──
-const NS = "http://www.w3.org/2000/svg";
-function s(tag, attrs = {}, ...kids) {
-  const el = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) el.setAttribute(k, v);
-  for (const k of kids.flat()) if (k !== null && k !== undefined) el.append(k instanceof Node ? k : document.createTextNode(String(k)));
-  return el;
-}
-
-const W = 1020;
-const LANE_H = 130;
-const NODE = { w: 180, h: 64 };
-const laneY = (i) => i * LANE_H;
-const nodeY = (i) => laneY(i) + 33;
-const cy = (i) => nodeY(i) + NODE.h / 2;
-
-function node(x, lane, title, sub, cls) {
-  return s("g", { class: `dg-node ${cls || ""}` }, s("rect", { x, y: nodeY(lane), width: NODE.w, height: NODE.h, rx: 10 }),
-    s("text", { x: x + NODE.w / 2, y: nodeY(lane) + 27, class: "dg-title", "text-anchor": "middle" }, title),
-    s("text", { x: x + NODE.w / 2, y: nodeY(lane) + 47, class: "dg-sub", "text-anchor": "middle" }, sub));
-}
-const path = (d, cls = "") => s("path", { d, class: `dg-line ${cls}`, "marker-end": `url(#${cls.includes("back") ? "arr-back" : cls.includes("ok") ? "arr-ok" : cls.includes("bad") ? "arr-bad" : cls.includes("ai") ? "arr-ai" : "arr"})` });
-const label = (x, y, text, cls = "") => s("text", { x, y, class: `dg-label ${cls}` }, text);
-
+// 화면 폭에 맞춰 재배치되는 결재선. 각 단계는 텍스트와 아이콘을 함께 제공한다.
 function diagram(role) {
-  const mine = LANES.findIndex((l) => l.roles.includes(role));
-  const X = 430; // 중앙 열 (제출·분류·비적격 전결)
-  const defs = s("defs", {}, ...[["arr", "dg-head"], ["arr-ok", "dg-head ok"], ["arr-bad", "dg-head bad"], ["arr-back", "dg-head back"], ["arr-ai", "dg-head ai"]].map(([id, cls]) =>
-    s("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, s("path", { d: "M0 0 L10 5 L0 10 z", class: cls }))));
-
-  const lanes = LANES.map((l, i) =>
-    s("g", { class: `dg-lane lane-${l.id}${i === mine ? " me" : ""}` },
-      s("rect", { x: 0, y: laneY(i), width: W, height: LANE_H, class: "dg-lane-bg" }),
-      s("rect", { x: 0, y: laneY(i), width: 150, height: LANE_H, class: "dg-lane-head" }),
-      s("text", { x: 14, y: laneY(i) + 56, class: "dg-lane-title" }, l.title),
-      s("text", { x: 14, y: laneY(i) + 76, class: "dg-lane-sub" }, l.sub),
-      i === mine ? s("text", { x: 14, y: laneY(i) + 100, class: "dg-lane-me" }, "◀ 내 업무") : null));
-
-  // 레인: 0 지국 · 1 AI · 2 보도BIZ팀 · 3 국제부장
-  const [ST, AI, IMC, CH] = [0, 1, 2, 3];
-  const lines = [
-    path(`M380 ${cy(ST)} H${X}`), // 작성 → 제출
-    path(`M${X + 90} ${nodeY(ST) + NODE.h} V${nodeY(AI)}`), // 제출 → AI 검증
-    path(`M${X + 90} ${nodeY(AI) + NODE.h} V${nodeY(IMC)}`, "ok"), // 통과·소명 → 분류
-    path(`M${X + 90} ${nodeY(IMC) + NODE.h} V${nodeY(CH)}`, "bad"), // 비적격 → 국제부장
-    path(`M${X + 180} ${cy(CH)} H760`, "bad"), // 불승인
-    path(`M${X + 180} ${nodeY(CH) + 14} H985 V${cy(IMC)} H${760 + NODE.w}`, "ok"), // 국제부장 승인 → 완료
-    path(`M${X + 180} ${cy(IMC)} H760`, "ok"), // 적격 → 완료
-    // 반려 — AI(자동)·보도BIZ팀·국제부장에서 왼쪽 통로(x=172)를 타고 지국 담당자로
-    s("path", { d: `M${X} ${cy(CH)} H172 V${cy(ST)} H200`, class: "dg-line back", "marker-end": "url(#arr-back)" }),
-    s("path", { d: `M${X} ${cy(IMC)} H172`, class: "dg-line back" }),
-    s("path", { d: `M${X} ${cy(AI)} H172`, class: "dg-line back" }), // AI 자동 반려
-    ...[cy(AI), cy(IMC), cy(CH)].map((y) => s("circle", { cx: 172, cy: y, r: 4, class: "dg-dot back" })),
-  ];
-  const labels = [
-    label(X + 98, nodeY(AI) + NODE.h + 36, "통과 · 소명", "ok"),
-    label(700, cy(IMC) - 8, "적격 → 결재 완료", "ok"), label(X + 98, nodeY(IMC) + NODE.h + 36, "비적격", "bad"),
-    label(695, cy(CH) - 8, "불승인", "bad"), label(X + 48, nodeY(CH) + NODE.h + 36, "승인", "ok"),
-    label(820, nodeY(CH) + 6, "승인 → 결재 완료", "ok"),
-    label(215, cy(AI) - 8, "정책 위반 → 자동 반려 (소명 시 통과)", "back"),
-    label(250, cy(IMC) - 8, "반려 (사유 필수)", "back"), label(250, cy(CH) - 8, "반려 (사유 필수)", "back"),
-  ];
-  const nodes = [
-    node(200, ST, "① 업로드 · 작성", "지국 작성중", "n-staff"),
-    node(X, ST, "② 제출", "적요 작성 필수", "n-staff"),
-    node(X, AI, "③ AI 적격 검증", "계정별 정책 · 자동 반려", "n-ai"),
-    node(X, IMC, "④ 적격 분류", "보도BIZ팀 결재중", "n-imc"),
-    node(X, CH, "⑤ 비적격 전결", "국제부장 결재중", "n-chief"),
-    node(760, CH, "불승인 · 종결", "지급하지 않음", "n-bad"),
-    node(760, IMC, "결재 완료", "정산 출력에 포함", "n-ok"),
-  ];
-  return s("svg", { class: "dg", viewBox: `0 0 ${W} ${LANES.length * LANE_H}`, role: "img", "aria-label": "EASY SCAN 결재선 다이어그램: 지국 제출, AI 1차 적격 검증(정책 위반이면 자동 반려, 소명하면 통과), 보도BIZ팀 적격 분류, 적격은 결재 완료, 비적격은 국제부장 전결 후 결재 완료" },
-    defs, lanes, lines, nodes, labels);
+  const stage = (key, symbol, title, detail, tone = "") => h("div", {
+    class: `approval-node ${tone}${role === key || (key === "intl_head" && role === "division_head") ? " is-mine" : ""}`,
+  }, h("span", { class: "approval-node-icon" }, icon(symbol)),
+  h("div", {}, h("b", {}, title), h("small", {}, detail)),
+  role === key || (key === "intl_head" && role === "division_head") ? h("span", { class: "approval-mine" }, "내 업무") : null);
+  const arrow = () => h("span", { class: "approval-arrow", "aria-hidden": "true" }, icon("chevron"));
+  return h("div", { class: "approval-map", "aria-label": "상세 결재선" },
+    h("div", { class: "approval-main" },
+      stage("staff", "send", "지국 담당자", "원본 확인 · 적요 · 제출"), arrow(),
+      stage("ai", "shield", "AI 검증", "계정별 정책 확인"), arrow(),
+      stage("imc", "list", "보도BIZ팀", "적격 · 비적격 분류")),
+    h("div", { class: "approval-branches" },
+      h("div", { class: "approval-route route-ok" },
+        h("span", { class: "approval-route-label" }, icon("check"), "적격"),
+        stage("complete", "check", "결재 완료", "보도BIZ팀에서 종결", "node-complete")),
+      h("div", { class: "approval-route route-review" },
+        h("span", { class: "approval-route-label" }, icon("alert"), "비적격 · 한도 초과"),
+        stage("intl_head", "user", "국제부장 전결", "보도본부장도 처리 가능"),
+        h("div", { class: "approval-outcomes" },
+          h("span", {}, icon("check"), "승인 · 결재 완료"),
+          h("span", { class: "text-bad" }, icon("x"), "불승인 · 지급 제외")))),
+    h("div", { class: "approval-return" }, icon("return"), h("b", {}, "반려 → 지국 보완 → 재제출"),
+      h("small", {}, "AI 정책 위반은 자동 반려 · 소명 제출 가능")),
+    h("div", { class: "approval-archive" }, icon("file"), h("b", {}, "비결재 · 기타"),
+      h("span", {}, "업로드 → 확인·보관")),
+    h("div", { class: "approval-erp" }, icon("print"), "재무팀 결재는 ERP 전표에서 진행"));
 }
 
 export function renderHelp(el, { me }) {
@@ -122,17 +69,9 @@ export function renderHelp(el, { me }) {
     h("div", { class: "help-sections" },
       h("section", { class: "card help-overview", "aria-labelledby": "help-flow-title" },
         h("h2", { class: "help-title", id: "help-flow-title" }, "결재 흐름"),
-        h("ol", { class: "help-flow" }, LANES.map((lane) =>
-          h("li", { class: `help-flow-step${lane.roles.includes(me.role) ? " is-mine" : ""}` },
-            h("span", { class: "help-step-icon" }, icon(lane.icon)),
-            h("div", {}, h("b", {}, lane.step), h("small", {}, lane.id === "ai" ? "계정별 정책 확인" : lane.title))))),
+        diagram(me.role),
         MY_TASK[me.role] ? h("div", { class: "help-role" }, icon("user"),
-          h("div", {}, h("h3", {}, "내 역할", h("span", {}, ROLE[me.role] || me.role)), h("p", {}, MY_TASK[me.role]))) : null,
-        h("details", { class: "help-diagram help-disclosure" },
-          h("summary", {}, h("span", {}, icon("list"), "상세 결재선 보기"), icon("chevron", "ic help-chevron")),
-          h("div", { class: "dg-legend" }, h("span", { class: "lg ok" }, "승인·적격"), h("span", { class: "lg bad" }, "비적격·불승인"), h("span", { class: "lg back" }, "반려")),
-          h("div", { class: "dg-wrap", tabindex: "0", role: "region", "aria-label": "상세 결재선" }, diagram(me.role)))),
-      policyCard(),
+          h("div", {}, h("h3", {}, "내 역할", h("span", {}, ROLE[me.role] || me.role)), h("p", {}, MY_TASK[me.role]))) : null),
       h("section", { class: "card help-faq", "aria-labelledby": "help-faq-title" },
         h("h2", { class: "help-title", id: "help-faq-title" }, "자주 묻는 질문"),
         h("div", { class: "faq" }, FAQ.map(([q, a]) => h("details", { class: "faq-item" },
