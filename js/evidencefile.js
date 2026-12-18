@@ -1,5 +1,5 @@
 // 저장·선택·결재 단위는 개별 거래다. 파일 표시는 필터가 끝난 거래로만 만든다.
-import { chip, h, icon, money, statusChip } from "./ui.js?v=f39585e";
+import { chip, h, icon, money, statusChip } from "./ui.js?v=d44e869";
 
 export function fileGroups(entries) {
   const groups = new Map();
@@ -47,17 +47,38 @@ export function fileHeading(group, {partial = false, filtered = false} = {}) {
 }
 
 const KINDS = {salary: "급여", tax: "사회보험·세금", fee: "수수료", overtime: "시간외", bonus: "상여"};
+// 계정별로 정산서의 지급대상·사용기간·근거가 뜻하는 내용을 표시한다.
+const layouts = [
+  [/급여|시간외|상여/, "user", "급여 명세", "수령인", "근무 기간", "지급일"],
+  [/보험|의료비|교통비지원/, "shield", "보험·복리후생", "지급 대상", "지원 기간", "납부일"],
+  [/임차|사택|체재비/, "home", "임차·체재", "수령인", "적용 기간", "지급일"],
+  [/통신수신/, "list", "구독 서비스", "서비스", "구독 기간", "결제일"],
+  [/통신/, "pin", "통신 요금", "통신사", "청구 기간", "납부일"],
+  [/차량|주차|통행/, "pin", "차량 실비", "이용처", "이용 기간", "거래일"],
+  [/출장|항공/, "send", "출장·항공", "이용처", "여행 기간", "결제일"],
+  [/세금|연납|수수료/, "receipt", "세금·공과금", "납부처", "부과 기간", "납부일"],
+  [/.*/, "file", "실비 내역", "지급 대상", "적용 기간", "사용일"],
+];
+
 export function expenseFacts(entry) {
   const meta = entry.settlementEvidence || {};
   const parts = meta.payroll_components || [];
   const sum = parts.reduce((n, p) => n + Math.round(p.net_amount * 100), 0);
   const primary = meta.payee || entry.merchantKo || entry.merchant;
   const pages = [...new Set((entry.sources || []).map(s => s.page).filter(Boolean))];
+  const [, mark, title, party, period, date] = layouts.find(([pattern]) => pattern.test(entry.account));
+  const fact = (label, value) => value ? h("div", {}, h("dt", {}, label), h("dd", {}, value)) : null;
+  const pending = entry.paymentPending;
   return h("section", {class: "ef-facts"},
-    h("div", {class: "ef-meta"}, icon("user"), h("strong", {}, primary || "지급대상 확인"),
-      meta.service_period ? [icon("clock"), meta.service_period] : null,
-      pages.length ? [icon("file"), pages.join("·") + "쪽"] : null),
-    meta.basis ? h("div", {class:"ef-basis"}, meta.basis) : null,
+    h("header", {}, icon(mark), h("strong", {}, title), pending ? chip("결제 대기", "warn") : null,
+      pages.length ? h("small", {}, icon("file"), pages.join("·") + "쪽") : null),
+    h("dl", {class:"ef-grid"},
+      fact(party, primary || "확인 필요"), fact(pending ? "거래일" : date, entry.txnDate || "확인 필요"),
+      fact(period, meta.service_period), fact("사용처", {office:"사무실",housing:"사택"}[meta.site]),
+      fact("거래 번호", entry.orderNumber),
+      fact("발행처", entry.merchant && entry.merchant !== primary ? entry.merchant : null)),
+    meta.basis ? h("div", {class:"ef-basis"}, icon("receipt"), meta.basis) : null,
+    meta.payroll_replaced ? chip("대체 명세서 · 지급 확인", "warn") : null,
     parts.length ? [
       h("div", {class:"ef-bar", "aria-hidden":"true"}, parts.map(p => h("i", {class:"ef-" + p.kind, style:{flexGrow: String(Math.max(0,p.net_amount))}}))),
       h("div", {class:"ef-components"}, parts.map(p => h("div", {}, h("i", {class:"ef-" + p.kind}),

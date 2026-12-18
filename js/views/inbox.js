@@ -1,16 +1,16 @@
 // 결재함 — 내 역할이 처리할 단계의 증빙(전 지국). 건별 또는 선택한 여러 건을 결재한다.
-import { api } from "../api.js?v=f39585e";
+import { api } from "../api.js?v=d44e869";
 import {
   BRANCH, ELIGIBILITY, personText, REVIEW_OUTCOME, ROLE, amountEditNote, chip, clear, confirmDialog, dateText, dateTime, displayTeamName, empty, errorText, h, icon, metricTile, mobileDisclosure, mobileReceiptCard, money,
   promptDialog, quarterLabel, resubmittedBadge, select, sharedEntry, spinner, statusChip, toast,
-} from "../ui.js?v=f39585e";
-import { isPeriodOf, periodOfEntry, periodControls, savedDateRange, unitName } from "../period.js?v=f39585e";
-import { aiGateMark } from "../aigate.js?v=f39585e";
-import { compactFlow } from "../flow.js?v=f39585e";
-import { createPager } from "../pager.js?v=f39585e";
-import { openDrawer, personCell } from "./entries.js?v=f39585e";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=f39585e";
-import { pageHeader, setNavBadge } from "./shell.js?v=f39585e";
+} from "../ui.js?v=d44e869";
+import { isPeriodOf, periodOfEntry, periodControls, savedDateRange, unitName } from "../period.js?v=d44e869";
+import { aiGateMark } from "../aigate.js?v=d44e869";
+import { compactFlow } from "../flow.js?v=d44e869";
+import { createPager } from "../pager.js?v=d44e869";
+import { openDrawer, personCell } from "./entries.js?v=d44e869";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=d44e869";
+import { pageHeader, setNavBadge } from "./shell.js?v=d44e869";
 
 const ROLE_GUIDE = {
   imc: "제출된 증빙을 원본과 대조해 적격 / 비적격으로 분류합니다. 적격은 바로 결재 완료되고, 비적격(사유 필수)은 국제부장 전결로 올라갑니다.",
@@ -39,7 +39,7 @@ const BULK = {
 
 // AI가 정책 위반 여부를 판단하지 못한 증빙 — 전체 선택·일괄 결재에서 빼고 상세에서 한 건씩 결재한다(2026-12-03 회의, 서버도 막는다)
 const AI_HOLD = new Set(["uncertain", "error"]);
-const aiHold = (e) => AI_HOLD.has(e.aiGate?.verdict);
+const aiHold = (e) => e.aiGate?.stale || AI_HOLD.has(e.aiGate?.verdict);
 
 // 결재 판단에 필요한 사유 한 줄 — 보도BIZ팀의 비적격 사유, 지국 소명, AI 위반 근거, 한도 초과
 function reasonParts(e) {

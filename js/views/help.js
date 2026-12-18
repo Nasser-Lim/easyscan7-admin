@@ -1,12 +1,12 @@
 // 도움말 — 결재 흐름, 역할별 안내, 자주 묻는 질문, 현재 AI 적격 정책.
-import { api } from "../api.js?v=f39585e";
-import { ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL, ROLE, chip, clear, dateTime, displayTeamName, h, icon, spinner, policyVer } from "../ui.js?v=f39585e";
-import { BUILD, VERSION } from "../version.js?v=f39585e";
-import { pageHeader } from "./shell.js?v=f39585e";
+import { api } from "../api.js?v=d44e869";
+import { ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL, ROLE, chip, clear, dateTime, displayTeamName, h, icon, spinner, policyVer } from "../ui.js?v=d44e869";
+import { BUILD, VERSION } from "../version.js?v=d44e869";
+import { pageHeader } from "./shell.js?v=d44e869";
 
 const MY_TASK = {
   staff: "원본 확인 → 적요 작성 → 제출",
-  imc: "원본·AI 판정 확인 → 적격 / 비적격 분류",
+  imc: "원본·AI 판정 확인 → 필요 시 금액 정정 → 적격 / 비적격 분류",
   intl_head: "비적격 사유 확인 → 승인 / 불승인",
   division_head: "비적격 사유 확인 → 승인 / 불승인",
   finance: "증빙 조회 · 금액 정정 · 한도·환율 · AI 정책",
@@ -35,34 +35,28 @@ const FAQ = [
   ["같은 영수증을 두 번 올렸어요.", "같은 파일은 한 번만 등록합니다. 다른 파일에서 비슷한 거래가 발견되면 따로 표시하니 중복 여부를 확인하세요. 파일 합계를 펼치면 개별 거래를 볼 수 있습니다."],
 ];
 
-// 화면 폭에 맞춰 재배치되는 결재선. 각 단계는 텍스트와 아이콘을 함께 제공한다.
 function diagram(role) {
-  const stage = (key, symbol, title, detail, tone = "") => h("div", {
-    class: `approval-node ${tone}${role === key || (key === "intl_head" && role === "division_head") ? " is-mine" : ""}`,
-  }, h("span", { class: "approval-node-icon" }, icon(symbol)),
-  h("div", {}, h("b", {}, title), h("small", {}, detail)),
-  role === key || (key === "intl_head" && role === "division_head") ? h("span", { class: "approval-mine" }, "내 업무") : null);
-  const arrow = () => h("span", { class: "approval-arrow", "aria-hidden": "true" }, icon("chevron"));
-  return h("div", { class: "approval-map", "aria-label": "상세 결재선" },
-    h("div", { class: "approval-main" },
-      stage("staff", "send", "지국 담당자", "원본 확인 · 적요 · 제출"), arrow(),
-      stage("ai", "shield", "AI 검증", "계정별 정책 확인"), arrow(),
-      stage("imc", "list", "보도BIZ팀", "적격 · 비적격 분류")),
-    h("div", { class: "approval-branches" },
-      h("div", { class: "approval-route route-ok" },
-        h("span", { class: "approval-route-label" }, icon("check"), "적격"),
-        stage("complete", "check", "결재 완료", "보도BIZ팀에서 종결", "node-complete")),
-      h("div", { class: "approval-route route-review" },
-        h("span", { class: "approval-route-label" }, icon("alert"), "비적격 · 한도 초과"),
-        stage("intl_head", "user", "국제부장 전결", "보도본부장도 처리 가능"),
-        h("div", { class: "approval-outcomes" },
-          h("span", {}, icon("check"), "승인 · 결재 완료"),
-          h("span", { class: "text-bad" }, icon("x"), "불승인 · 지급 제외")))),
-    h("div", { class: "approval-return" }, icon("return"), h("b", {}, "반려 → 지국 보완 → 재제출"),
-      h("small", {}, "AI 정책 위반은 자동 반려 · 소명 제출 가능")),
-    h("div", { class: "approval-archive" }, icon("file"), h("b", {}, "비결재 (실비 증빙)"),
-      h("span", {}, "업로드 → 확인·보관")),
-    h("div", { class: "approval-erp" }, icon("print"), "재무팀 결재는 ERP 전표에서 진행"));
+  const step = (key, symbol, label, hint) => h("div", {
+    class: "route-step" + (key === role || (key === "intl_head" && role === "division_head") ? " mine" : ""),
+  }, h("span", {}, icon(symbol)), h("div", {}, h("strong", {}, label), h("small", {}, hint)));
+  const result = (symbol, text) => h("b", {}, icon(symbol), text);
+  return h("div", {class:"route-map", "aria-label":"증빙 결재 순서"},
+    h("div", {class:"route-trunk"},
+      step("staff", "send", "① 지국 제출", "원본과 금액 확인"), icon("chevron"),
+      step("ai", "shield", "② AI 검증", "정책 위반 시 자동 반려"), icon("chevron"),
+      step("imc", "list", "③ 보도BIZ팀", "금액 확인 · 적격 분류")),
+    h("div", {class:"route-fork", "aria-hidden":"true",
+      html:'<svg viewBox="0 0 600 36" preserveAspectRatio="none"><path class="fork-desktop" d="M508 0V8Q508 16 500 16H158Q150 16 150 24V32M450 16V32" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/><path class="fork-mobile" d="M300 0V16H150V32M300 16H450V32" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M144 28L150 36 156 28M444 28L450 36 456 28" fill="currentColor"/></svg>'}),
+    h("div", {class:"route-lanes"},
+      h("section", {class:"direct"}, h("h3", {}, icon("check"), "적격"),
+        step("done","check","결재 완료","보도BIZ팀에서 종결")),
+      h("section", {class:"extra"}, h("h3", {}, icon("alert"), "비적격 · 한도 초과"),
+        step("intl_head","user","국제부장 전결","보도본부장도 처리 가능"),
+        h("div", {}, result("check","승인 · 완료"), result("x","불승인 · 지급 제외")))),
+    h("div", {class:"route-notes"},
+      step("return","return","반려 → 보완 후 재제출","AI 반려 시 소명 가능"),
+      step("other","file","비결재 실비 → 보관","원본 확인 후 정산에 반영"),
+      step("finance","print","재무팀 → ERP","전표 결재는 ERP에서 진행")));
 }
 
 export function renderHelp(el, { me }) {

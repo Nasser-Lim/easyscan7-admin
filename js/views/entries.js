@@ -1,23 +1,23 @@
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=f39585e";
+import { api } from "../api.js?v=d44e869";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=f39585e";
+} from "../ui.js?v=d44e869";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=f39585e";
-import { aiGatePanel } from "../aigate.js?v=f39585e";
-import { branchFlag } from "../branchicons.js?v=f39585e";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=f39585e";
-import { createPager } from "../pager.js?v=f39585e";
-import { fileGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=f39585e";
-import { sharedEntry } from "../ui.js?v=f39585e";
-import { compactFlow, flowDiagram } from "../flow.js?v=f39585e";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=f39585e";
-import { refreshInboxBadge } from "./inbox.js?v=f39585e";
-import { pageHeader } from "./shell.js?v=f39585e";
+  savedDateRange, unitName } from "../period.js?v=d44e869";
+import { aiGatePanel } from "../aigate.js?v=d44e869";
+import { branchFlag } from "../branchicons.js?v=d44e869";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=d44e869";
+import { createPager } from "../pager.js?v=d44e869";
+import { fileGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=d44e869";
+import { sharedEntry } from "../ui.js?v=d44e869";
+import { compactFlow, flowDiagram } from "../flow.js?v=d44e869";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=d44e869";
+import { refreshInboxBadge } from "./inbox.js?v=d44e869";
+import { pageHeader } from "./shell.js?v=d44e869";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_GROUPS = { writing: WRITING_STATUSES, review: IN_REVIEW };
@@ -552,6 +552,14 @@ export function openDrawer(id, me, onChanged, source = "local") {
       const meta = [cloud ? "운영 클라우드 · 조회" : null, personText(e.branchId, sharedEntry(e) ? "shared" : e.correspondentId), e.account, quarterLabel(periodOfEntry(e)), e.orderNumber ? `주문 #${e.orderNumber}` : null].filter(Boolean).join(" · ");
       clear(subEl).append(meta, h("span", { class: "drawer-id" }, `${meta ? " · " : ""}ID ${e.id}`));
       const form = detailForm(e, me, cloud);
+      if (!cloud && me.role === "imc" && (EDITABLE_STATUS.has(e.status) || ["submitted", "filed"].includes(e.status))
+          && !e.splitFrom && !e.splitChildren?.length) {
+        form.node.querySelector(".detail-amount").append(amountCorrection(e, async () => {
+          await close(true);
+          onChanged();
+          openDrawer(id, me, onChanged);
+        }));
+      }
       dirty = form.dirty;
       const details = h("section", { class: "detail-side", "aria-label": "증빙 정보" },
         correspondentRow(e, me, cloud, () => (onChanged(), openDrawer(id, me, onChanged))), form.node);
@@ -754,10 +762,42 @@ function openReceiptPhoto(viewer, url, filename) {
   observer.observe(viewport);
 }
 
+function amountCorrection(e, refresh) {
+  const cur = e.currency || "USD";
+  const button = h("button", { type: "button", class: "btn btn-ghost btn-sm biz-correct", onclick: async () => {
+    const amount = h("input", { type: "number", class: "input input-lg", min: "0.01", max: "1000000000",
+      step: "0.01", inputmode: "decimal", required: true, value: e.amount ?? "" });
+    const ok = await confirmDialog({
+      title: "증빙 금액 정정", confirm: "정정 저장",
+      message: h("div", {class:"stack"},
+        h("strong", {}, e.merchantKo || e.merchant || e.account, " · ", money(e.amount, cur)),
+        field("정정 금액 (" + cur + ")", amount),
+        h("p", {class:"muted"}, "원본과 대조해 주세요. 변경 전후 금액과 수정자가 기록됩니다.")),
+      validate: () => {
+        if (!amount.reportValidity()) return false;
+        if (amount.valueAsNumber === e.amount) { amount.select(); return false; }
+        return true;
+      },
+    });
+    if (!ok) return;
+    button.disabled = true;
+    try {
+      await api.post("/entries/" + e.id + "/correct-amount",
+        {amount: amount.valueAsNumber, expectedAmount: e.amount ?? null, expectedStatus: e.status});
+      toast("금액을 정정했습니다", "ok");
+      await refresh();
+    } catch (error) {
+      toast(errorText(error), "bad");
+      button.disabled = false;
+    }
+  }}, icon("edit"), "금액 정정");
+  return button;
+}
+
 function canEdit(e, me) {
   if (me.role === "staff") return EDITABLE_STATUS.has(e.status);
   if (me.role === "finance" || me.role === "admin") return IN_REVIEW.has(e.status); // 결재 진행 중 금액 정정
-  return false; // 보도BIZ팀·국제부장은 고치지 않고 반려한다
+  return false; // 보도BIZ팀은 별도 금액 정정 창만 사용한다
 }
 
 function detailForm(e, me, readOnly = false) {
@@ -875,6 +915,7 @@ function detailForm(e, me, readOnly = false) {
     banners.push(banner("bad", "alert", "한도 초과 — 비적격", `분기 한도를 넘어 ${money(e.ineligibleAmount, cur)} 가 비적격 처리되었습니다(적격 ${money(e.eligibleAmount, cur)}). 제출은 가능합니다.`));
   for (const f of (e.flags || []).filter((x) => x.ruleId !== "ai-policy")) banners.push(banner(f.severity === "error" ? "bad" : "warn", "alert", f.severity === "error" ? "검증 오류" : "검토 필요", f.message));
   for (const n of e.notices || []) {
+    if (n.startsWith("DATE_OUT_OF_PERIOD:") && e.flags?.some(f => f.ruleId === "date-range")) continue;
     const p = noticeParts(n);
     banners.push(banner(p.tone === "bad" ? "bad" : p.tone === "warn" ? "warn" : "info", "info", p.label, p.text));
   }
@@ -902,9 +943,10 @@ function detailForm(e, me, readOnly = false) {
     { class: "detail-form" },
     amountHead,
     showReport ? expenseFacts(e) : flowDiagram(e),
-    aiGatePanel(e.aiGate, me.role === "staff" ? "staff" : "reviewer"),
+    showReport ? null : aiGatePanel(e.aiGate, me.role === "staff" ? "staff" : "reviewer"),
     banners.length ? h("div", { class: "banners" }, banners) : null,
-    h("div", { class: "section-label" }, "증빙 정보"),
+    h("details", {class:"entry-base", open: !showReport || editable},
+    h("summary", { class: "section-label" }, showReport ? "기본 정보 · 적요" : "증빙 정보"),
     h(
       "div",
       { class: "form-grid" },
@@ -915,8 +957,8 @@ function detailForm(e, me, readOnly = false) {
       field(showReport ? "거래처 (원문)" : "가맹점 (원문)", mark("merchant", inputs.merchant)),
       field(showReport ? "거래처 (한글)" : "가맹점 (한글)", inputs.merchantKo),
       h("label", { class: "field span-2" }, h("span", { class: "field-label field-label-memo" }, "적요", memoTip), inputs.memo, memoHint),
-    ),
-    reportFields ? h("details", { class: "entry-report-fields", open: Boolean(paymentConfirmed || (editable && e.status === "flagged")) },
+    )),
+    reportFields && editable ? h("details", { class: "entry-report-fields", open: Boolean(paymentConfirmed || (editable && e.status === "flagged")) },
       h("summary", { class: "section-label" }, icon("sliders"), "지급 정보 · 환율"),
       h("div", { class: "form-grid" },
         field("지급대상", reportFields.payee), field("사용기간", reportFields.service_period),
@@ -925,13 +967,16 @@ function detailForm(e, me, readOnly = false) {
         payrollList, payrollAdd,
         field("지국 통화 / USD", reportFields.usd_rate), field("KRW / USD", reportFields.krw_per_usd),
         payrollInputs.length ? h("p", { class: "field-hint span-2" }, "항목별 실지급액을 확인한 경우에만 입력하세요. 합계는 증빙 금액과 같아야 합니다.") : null)) : null,
+    reportFields && !editable && (reportMeta.usd_rate || reportMeta.krw_per_usd)
+      ? h("div", {class:"ef-basis"}, [reportMeta.usd_rate && `USD 1 = ${reportMeta.usd_rate} ${cur}`, reportMeta.krw_per_usd && `USD 1 = ${reportMeta.krw_per_usd} KRW`].filter(Boolean).join(" · ")) : null,
     h("details", {class:"ef-raw", open: !showReport}, h("summary", {class:"section-label"}, icon("receipt"), "AI 인식 정보"),
     h(
       "dl",
       { class: "kv kv-compact" },
       h("dt", {}, "증빙 유형"), h("dd", {}, DOC_TYPE[e.docType] || e.docType || "—"),
       h("dt", {}, "주문번호"), h("dd", { class: "mono" }, e.orderNumber || "—"),
-      e.discountAmount ? [h("dt", {}, "할인"), h("dd", {}, `− ${money(e.discountAmount, cur)}`)] : null,
+      e.discountAmount ? [h("dt", {}, e.discountInSubtotal ? "할인 (소계 반영)" : "할인"), h("dd", {}, money(e.discountAmount, cur))] : null,
+      e.serviceFee ? [h("dt", {}, e.serviceFeeInSubtotal ? "수수료 (소계 포함)" : "서비스 수수료"), h("dd", {}, money(e.serviceFee, cur))] : null,
       h("dt", {}, "인쇄 합계"), h("dd", {}, money(e.printedTotal, cur)),
       h("dt", {}, "수기 합계"), h("dd", {}, e.handwrittenTotal != null ? money(e.handwrittenTotal, cur) : "—"),
       e.tipAmount != null ? [h("dt", {}, "팁"), h("dd", {}, money(e.tipAmount, cur))] : null,
@@ -940,10 +985,10 @@ function detailForm(e, me, readOnly = false) {
       e.updatedAt ? [h("dt", {}, "최종 수정"), h("dd", {}, dateTime(e.updatedAt))] : null,
     ),
     ),
-    approvalTimeline(e),
+    showReport ? null : approvalTimeline(e),
     items.length
-      ? [
-          h("div", { class: "section-label" }, `품목 ${items.length}개`),
+      ? h("details", {class:"ef-raw", open: !showReport}, h("summary", {class:"section-label"}, `품목 ${items.length}개`), [
+
           h(
             "table",
             { class: "table table-compact" },
@@ -956,7 +1001,7 @@ function detailForm(e, me, readOnly = false) {
               ),
             ),
           ),
-        ]
+        ])
       : null,
   );
 
@@ -1152,7 +1197,7 @@ function footer(e, form, { me, close, onChanged, reopen }) {
     if ((e.status === "submitted" || e.status === "filed") && me.role === "staff") return withdrawFooter(e, { close, onChanged });
     const canSplit = ["imc", "finance", "admin"].includes(me.role) && EDITABLE_STATUS.has(e.status) && !e.sampleBatch && !e.paymentPending && !e.splitFrom && e.amount > 0.01;
     return [canSplit ? h("button", { class: "btn btn-ghost", type: "button",
-      onclick: () => splitEvidence(e, close, onChanged) }, "다른 계정으로 분할") : h("span", { class: "muted small" }, "읽기 전용"),
+      onclick: () => splitEvidence(e, close, onChanged) }, "다른 계정으로 분할") : h("span", { class: "muted small" }, form.node.querySelector(".biz-correct") ? "금액 정정 가능" : "읽기 전용"),
       h("button", { class: "btn btn-ghost", type: "button", onclick: () => close() }, "닫기")];
   }
 
