@@ -1,23 +1,24 @@
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=d44e869";
+import { api } from "../api.js?v=365e6f7";
+import { pdfPreview } from "../pdfviewer.js?v=365e6f7";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=d44e869";
+} from "../ui.js?v=365e6f7";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=d44e869";
-import { aiGatePanel } from "../aigate.js?v=d44e869";
-import { branchFlag } from "../branchicons.js?v=d44e869";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=d44e869";
-import { createPager } from "../pager.js?v=d44e869";
-import { fileGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=d44e869";
-import { sharedEntry } from "../ui.js?v=d44e869";
-import { compactFlow, flowDiagram } from "../flow.js?v=d44e869";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=d44e869";
-import { refreshInboxBadge } from "./inbox.js?v=d44e869";
-import { pageHeader } from "./shell.js?v=d44e869";
+  savedDateRange, unitName } from "../period.js?v=365e6f7";
+import { aiGatePanel } from "../aigate.js?v=365e6f7";
+import { branchFlag } from "../branchicons.js?v=365e6f7";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=365e6f7";
+import { createPager } from "../pager.js?v=365e6f7";
+import { fileGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=365e6f7";
+import { sharedEntry } from "../ui.js?v=365e6f7";
+import { compactFlow, flowDiagram } from "../flow.js?v=365e6f7";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=365e6f7";
+import { refreshInboxBadge } from "./inbox.js?v=365e6f7";
+import { pageHeader } from "./shell.js?v=365e6f7";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_GROUPS = { writing: WRITING_STATUSES, review: IN_REVIEW };
@@ -519,6 +520,7 @@ export function openDrawer(id, me, onChanged, source = "local") {
   const close = async (force = false) => {
     if (!force && dirty() && !(await confirmDialog({ title: "저장하지 않은 수정", message: "수정한 내용을 버리고 닫을까요?", confirm: "버리고 닫기", danger: true }))) return;
     back.querySelector(".receipt-photo-dialog[open]")?.close();
+    back.querySelector(".viewer")?.dispose?.();
     urls.forEach((u) => URL.revokeObjectURL(u));
     document.removeEventListener("keydown", onKey);
     back.remove();
@@ -624,6 +626,7 @@ function evidenceViewer(e, urls, cloud) {
     h("div", { class: "viewer-head" }, h("span", { class: "section-label" }, "원본 증빙"),
       h("div", { class: "viewer-controls" }, ids.length ? sizes : null, photoButton)),
     tabs, stage);
+  viewer.dispose = () => { request++; Object.values(cache).forEach(item => item.preview?.destroy()); };
   sizes.addEventListener("change", () => {
     size = sizes.value;
     localStorage.setItem("es7.viewer.size", size);
@@ -646,12 +649,13 @@ function evidenceViewer(e, urls, cloud) {
         if (mine !== request || !stage.isConnected) return;
         const url = URL.createObjectURL(blob);
         urls.push(url);
-        cache[uid] = { url, type: blob.type };
+        cache[uid] = { url, type: blob.type, blob };
       }
       const { url, type } = cache[uid];
       const pages = pagesOf(uid);
       if (mine !== request) return;
       clear(stage);
+      photoButton.onclick = null;
       stage.scrollTo(0, 0);
       stage.dataset.size = size;
       const filename = nameOf(uid, i);
@@ -662,6 +666,10 @@ function evidenceViewer(e, urls, cloud) {
       };
       if (type === "application/pdf") {
         viewer.dataset.kind = "pdf";
+        cache[uid].preview ||= pdfPreview(cache[uid].blob, url, filename, pages[0] || 1);
+        const preview = cache[uid].preview;
+        stage.append(preview.button);
+        photoButton.onclick = () => preview.button.click();
         const zoom = size === "large" ? "150" : size === "small" ? "65" : "page-fit";
         stage.append(h("iframe", { class: "viewer-pdf", src: `${url}#page=${pages[0] || 1}&zoom=${zoom}`, title: filename }));
       } else if (type === "image/heic" || type === "image/heif") {

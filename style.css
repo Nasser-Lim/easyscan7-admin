@@ -1910,3 +1910,39 @@ body .detail-amount .amount-value {font-size:24px}
   .ef-grid {padding:11px;gap:10px}
   .ef-grid dd {font-size:15px}
 }
+
+/* PDF는 모바일에서 한 줄 미리보기로 표시해 금액과 지급 정보에 공간을 준다. */
+.pdf-preview {display:none}
+.viewer[data-kind="pdf"] .viewer-open-photo {display:inline-flex}
+.pdf-full-dialog .receipt-photo-head>div {flex:1}
+.pdf-full-dialog .receipt-photo-head a {color:#e5f1ff;border-color:#567087}
+.pdf-full-dialog .receipt-photo-tools {flex-wrap:wrap;gap:4px 12px}
+.pdf-full-dialog {grid-template-columns:minmax(0,1fr)}
+.pdf-full-body {min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;background:#101f2d}
+.pdf-full-frame {display:grid;place-items:center;width:max-content;min-width:100%;min-height:100%;padding:12px}
+.pdf-full-frame canvas {display:block;flex:none;max-width:none;background:white;box-shadow:0 3px 14px #0006}
+.pdf-page-tools {display:flex;align-items:center;gap:5px}
+.pdf-page-tools>button:first-child {transform:rotate(180deg)}
+.pdf-page-select {font:inherit;font-size:14px;max-width:100px;background:#213c52;color:white;border:1px solid #567087;border-radius:7px;padding:6px}
+.pdf-page-status {font-size:13px;color:#b3c5d4;white-space:nowrap}
+.pdf-load-error {padding:28px 18px;text-align:center;color:white}
+@media(max-width:760px) {
+ .drawer .viewer[data-kind="pdf"] {height:auto;padding:8px 12px 0}
+ .viewer[data-kind="pdf"] .viewer-head,.viewer[data-kind="pdf"][data-single-file="true"] .viewer-tabs {display:none}
+ .viewer[data-kind="pdf"] .viewer-stage {display:block;flex:none;border:0;background:transparent;overflow:visible}
+ .viewer[data-kind="pdf"] .viewer-stage>iframe {display:none}
+ .pdf-preview {display:grid;grid-template-columns:34px minmax(0,1fr) 24px;align-items:center;gap:10px;width:100%;min-height:58px;border:1px solid #d6e2ec;border-radius:10px;padding:7px 10px;background:white;color:#254967;text-align:left;cursor:zoom-in;font:inherit}
+ .pdf-thumb-frame {position:relative;display:grid;place-items:center;width:32px;height:42px;overflow:hidden;background:#f0f4f8;border:1px solid #d5e0ea;border-radius:4px}
+ .pdf-thumb {display:none;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+ .pdf-ready .pdf-thumb {display:block}
+ .pdf-ready .pdf-thumb-frame>.ic {display:none}
+ .pdf-preview-label {min-width:0}
+ .pdf-preview-label strong {display:block;font-size:14px}
+ .pdf-preview-label small {display:block;font-size:12px;color:#617790;margin-top:2px}
+ .pdf-preview>.ic {color:#236a9a;width:19px;height:19px}
+ .pdf-preview:focus-visible {outline:2px solid #246b9e;outline-offset:2px}
+ .drawer .detail-side .detail-person {margin-top:10px;margin-bottom:0}
+ .drawer .detail-form {padding-top:10px}
+ .drawer .detail-amount {margin-bottom:10px}
+ .pdf-full-dialog {width:100%;height:100dvh;border-radius:0;border:0}
+}
