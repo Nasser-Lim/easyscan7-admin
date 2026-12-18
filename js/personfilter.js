@@ -1,7 +1,7 @@
 // 지국·특파원 필터 두 칸(2026-12-04 특파원별 정산). 증빙 조회와 결재함이 같이 쓴다.
 //   · 지국을 고르면 특파원 목록이 그 지국으로 좁혀지고, 특파원을 고르면 지국이 따라온다.
 //   · '특파원 미지정'(person="none")은 특파원이 여럿인 지국의 예전 증빙(특파원 정보 없음).
-import { BRANCH, CORRESPONDENTS, branchCorrespondents, h, select } from "./ui.js?v=dcad6e7";
+import { BRANCH, CORRESPONDENTS, branchCorrespondents, h, select, sharedEntry } from "./ui.js?v=f39585e";
 
 // branchSelect=false 면 지국 칸 없이 특파원 칸 하나만 둔다(증빙 조회, 2026-12-05) — 특파원 목록이 지국별로 묶여 있어 지국 칸이 겹친다
 export function branchPersonFilters(me, value, onChange, { branchSelect = true } = {}) {
@@ -9,16 +9,16 @@ export function branchPersonFilters(me, value, onChange, { branchSelect = true }
   const state = { branch: isStaff ? me.branchId : branchSelect ? value.branch || "all" : "all", person: value.person || "" };
   const branchSel = isStaff || !branchSelect ? null : select([["all", "전체 지국"], ...Object.entries(BRANCH).map(([id, n]) => [id, `${n}지국`])],
     state.branch, { class: "input input-sm", "aria-label": "지국 필터" });
-  const personSel = isStaff && me.correspondentId ? null : h("select", { class: "input input-sm", "aria-label": "특파원 필터" });
+  const personSel = h("select", { class: "input input-sm", "aria-label": "정산 범위 필터" });
 
   function fill() {
     if (!personSel) return;
     const branches = state.branch === "all" ? Object.keys(BRANCH) : [state.branch];
-    const groups = branches.map((id) => [id, branchCorrespondents(id)]).filter(([, people]) => people.length);
-    if (state.person && state.person !== "none" && !groups.some(([, people]) => people.some((c) => c.id === state.person))) state.person = "";
+    const groups = branches.map((id) => [id, branchCorrespondents(id).filter((p) => !isStaff || !me.correspondentId || p.id === me.correspondentId)]).filter(([, people]) => people.length);
+    if (state.person && !["none", "shared"].includes(state.person) && !groups.some(([, people]) => people.some((c) => c.id === state.person))) state.person = "";
     if (state.person === "none" && !groups.some(([, people]) => people.length > 1)) state.person = "";
     const opt = (v, label) => h("option", { value: v, selected: state.person === v }, label);
-    personSel.replaceChildren(opt("", "전체 특파원"),
+    personSel.replaceChildren(opt("", "전체"), opt("shared", "지국 공용"),
       ...groups.flatMap(([id, people]) => (groups.length > 1
         ? [h("optgroup", { label: `${BRANCH[id]}지국` }, people.map((c) => opt(c.id, c.name)))]
         : people.map((c) => opt(c.id, c.name)))),
@@ -51,5 +51,6 @@ export function branchPersonFilters(me, value, onChange, { branchSelect = true }
 export function matchesPerson(entry, { branch, person }) {
   if (branch && branch !== "all" && entry.branchId !== branch) return false;
   if (!person) return true;
-  return person === "none" ? !entry.correspondentId : entry.correspondentId === person;
+  if (person === "shared") return sharedEntry(entry);
+  return !sharedEntry(entry) && (person === "none" ? !entry.correspondentId : entry.correspondentId === person);
 }

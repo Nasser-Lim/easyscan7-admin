@@ -2,12 +2,13 @@
 // 지국 담당자용 정산 요청서와 본사 정산내역서를 내려받는다.
 //   · 결재 대상(취재비·경상비·차량유지비): 최종 결재 완료분 → 세부내역 시트
 //   · 기타 계정: 보관(제출 완료)분 → 정산서 시트에 계정별 합계
-import { api } from "../api.js?v=dcad6e7";
-import { branchFlag } from "../branchicons.js?v=dcad6e7";
-import { getPeriod, periodCaption, periodControls, savedDateRange } from "../period.js?v=dcad6e7";
+import { s } from "../charts.js?v=f39585e";
+import { api } from "../api.js?v=f39585e";
+import { branchFlag } from "../branchicons.js?v=f39585e";
+import { getPeriod, periodCaption, periodControls, savedDateRange } from "../period.js?v=f39585e";
 import { BRANCH, NON_REVIEW_ACCOUNT_LABEL, OTHER_ACCOUNTS, clear, errorText, field, h, icon,
-  money, newYorkOtherAccounts, select, spinner, toast, visibleCorrespondents } from "../ui.js?v=dcad6e7";
-import { pageHeader } from "./shell.js?v=dcad6e7";
+  money, newYorkOtherAccounts, select, spinner, toast, visibleCorrespondents } from "../ui.js?v=f39585e";
+import { pageHeader } from "./shell.js?v=f39585e";
 
 const ACCOUNT_ORDER = ["취재비", "경상비", "차량유지비"];
 const SHEET = { 취재비: "취재비", 경상비: "지국경상비", 차량유지비: "차량유지비" };
@@ -22,18 +23,33 @@ export function renderSettle(el, { me }) {
   let pickedPeriod = savedDateRange() || getPeriod();
   const period = periodControls(pickedPeriod, (p) => { pickedPeriod = p; load(); }, { all: false });
   // 2026-12-04부터 정산은 특파원별 — 지국 탭 대신 특파원 탭(특파원 계정은 자기 정산만 보므로 탭 없음)
-  const people = visibleCorrespondents(me);
-  let picked = people[0] || { id: me.correspondentId, branchId: me.branchId };
-  const branchTabs = people.length < 2 ? null : h("div", { class: "branch-tabs", role: "group", "aria-label": "정산할 특파원 선택" },
-    people.map((person) => h("button", {
-      class: "branch-tab branch-name", type: "button", "aria-pressed": String(person === picked),
-      onclick: (event) => {
-        if (picked === person) return;
-        picked = person;
-        for (const tab of branchTabs.children) tab.setAttribute("aria-pressed", String(tab === event.currentTarget));
-        load();
+  const visible = visibleCorrespondents(me);
+  const branches = [...new Set(visible.map((p) => p.branchId))];
+  const people = branches.flatMap((branchId) => [
+    ...(!isStaff ? [{ id: "all", branchId, name: "전체 정산", scope: "all" }] : []),
+    { id: "shared", branchId, name: "지국 공용", scope: "shared" },
+    ...visible.filter((p) => p.branchId === branchId),
+  ]);
+  let picked = (isStaff && people.find((person) => person.id === me.correspondentId)) || people[0] || { id: me.correspondentId, branchId: me.branchId };
+  const scopeTabs = h("div", {class: "settle-scope-tabs", role: "group", "aria-label": "정산 범위"});
+  const bureauTabs = branches.length > 1 ? h("div", {class: "settle-bureau-tabs", role: "group", "aria-label": "지국"}) : null;
+  const branchTabs = h("div", {class: "settle-destinations"}, bureauTabs, scopeTabs);
+  function fillScopeTabs() {
+    scopeTabs.replaceChildren(...people.filter((person) => person.branchId === picked.branchId).map((person) =>
+      h("button", {class: "settle-scope-tab", type: "button", "aria-pressed": String(person === picked),
+        onclick: () => { if (picked === person) return; picked = person; fillScopeTabs(); load(); }},
+      icon(person.scope === "shared" ? "home" : person.scope === "all" ? "list" : "user"),
+      h("span", {}, person.name))));
+    if (bureauTabs) bureauTabs.replaceChildren(...branches.map((branchId) => h("button", {
+      class: "branch-tab branch-name", type: "button", "aria-pressed": String(branchId === picked.branchId),
+      onclick: () => {
+        if (branchId === picked.branchId) return;
+        picked = people.find((person) => person.branchId === branchId && person.id === picked.id) || people.find((person) => person.branchId === branchId);
+        fillScopeTabs(); load();
       },
-    }, branchFlag(person.branchId), `${BRANCH[person.branchId]} ${person.name}`)));
+    }, branchFlag(branchId), BRANCH[branchId])));
+  }
+  fillScopeTabs();
   const body = h("div", { class: "stack" }, h("div", { class: "card-loading" }, spinner()));
   let seq = 0;
 
@@ -53,7 +69,7 @@ export function renderSettle(el, { me }) {
 
   const branchQ = (p) => [
     isStaff ? "" : `branch=${p?.branchId || picked.branchId}`,
-    isStaff && me.correspondentId ? "" : `correspondent=${encodeURIComponent(p?.correspondentId || picked.id || "")}`,
+    `correspondent=${encodeURIComponent(p?.correspondentId || picked.id || "")}`,
   ].filter(Boolean).join("&");
   const url = (path, p, extra = "") => {
     const q = [branchQ(p), extra].filter(Boolean).join("&");
@@ -127,11 +143,11 @@ export function renderSettle(el, { me }) {
         h("div", { class: "bulk-actions" }, Array.from({ length: parts }, (_, index) => make(index + 1)))) : make(1);
     };
     const row = (name, sub, v, label = name) => h("tr", {},
-      h("td", {}, h("div", { class: "cell-main" }, label), sub ? h("div", { class: "cell-sub" }, sub) : null),
+      h("td", {}, h("div", { class: "cell-main account-visual" }, icon(name === "취재비" ? "receipt" : name === "경상비" ? "home" : "file"), label), sub ? h("div", { class: "cell-sub" }, sub) : null),
       h("td", { class: "num" }, `${v.rows}건`),
       h("td", { class: "num strong" }, v.rows ? money(v.sum, cur) : "—"),
       h("td", { class: "cell-action" }, v.rows ? pdfBtn(name, v) : null));
-    const core = ACCOUNT_ORDER.map((a) => row(a, detail ? "결재 완료" : `세부내역 '${SHEET[a]}' · 결재 완료`, p.accounts[a] || NO_EVIDENCE));
+    const core = ACCOUNT_ORDER.map((a) => row(a, "", p.accounts[a] || NO_EVIDENCE));
     const other = new Map(Object.entries(p.other || {}));
     const configured = p.otherAccounts ? Object.keys(p.otherAccounts) : otherAccountsOf(p.branchId);
     const otherNames = [...new Set([...configured, ...other.keys()])];
@@ -166,10 +182,15 @@ export function renderSettle(el, { me }) {
       h("summary", { class: "settle-group-head" }, icon("list"), h("strong", {}, NON_REVIEW_ACCOUNT_LABEL),
         groupMeta(otherNames.length, otherRows), icon("chevron", "ic settle-other-arrow")),
       h("div", { class: "settle-group-table" }, table(
-        otherNames.map((name) => row(name, "", other.get(name) || NO_EVIDENCE, p.otherAccounts?.[name] || name)), "비결재 계정"))) : null;
+        otherNames.map((name) => row(name, "", other.get(name) || NO_EVIDENCE, p.otherAccounts?.[name] || name)), NON_REVIEW_ACCOUNT_LABEL))) : null;
+    const reviewed = p.rows + (p.inReview || 0) + (p.writing || 0);
+    const arc = reviewed ? Math.round(p.rows / reviewed * 100) : 0;
+    const readyGraphic = s("svg", {viewBox: "0 0 44 44", class: "settle-ready-ring", role: "img", "aria-label": `출력 대상 ${p.rows}건, 결재 진행 ${p.inReview || 0}건, 미제출 ${p.writing || 0}건`},
+      s("circle", {cx: 22, cy: 22, r: 17, class: "ready-track"}),
+      s("circle", {cx: 22, cy: 22, r: 17, class: "ready-fill", pathLength: 100, "stroke-dasharray": `${arc} 100`, transform: "rotate(-90 22 22)"}));
     const accounts = h("section", { class: "settle-accounts", "aria-labelledby": "settle-accounts-heading" },
       h("div", { class: "settle-accounts-head" }, h("h3", { id: "settle-accounts-heading" }, "전체 계정"),
-        h("div", { class: "settle-accounts-total" }, h("span", {}, `합계 · ${p.rows}건`), h("strong", { class: "mono" }, money(p.sum, cur)))),
+        h("div", { class: "settle-accounts-total" }, readyGraphic, h("span", {}, `출력 가능 ${p.rows}건`), h("strong", { class: "mono" }, money(p.sum, cur)))),
       reviewGroup,
       otherGroup);
 
@@ -178,7 +199,7 @@ export function renderSettle(el, { me }) {
         "section",
         { class: "card card-flush settle-report" },
         h("div", { class: "card-head card-head-pad" }, h("h2", { class: "card-title branch-name" }, branchFlag(p.branchId),
-          `${p.branchName}지국 ${p.correspondentName || ""} 특파원 · ${periodCaption(p.period)}`), h("div", { class: "card-meta" }, p.converted ? `환산 ${p.converted}건 포함` : cur)),
+          `${p.branchName}지국 ${p.correspondentId === "shared" ? "공용 정산" : p.correspondentName ? p.correspondentName + " 특파원" : "전체 정산"} · ${periodCaption(p.period)}`), h("div", { class: "card-meta" }, p.converted ? `환산 ${p.converted}건 포함` : cur)),
         accounts,
         h("div", { class: "settle-foot" }, notes.length ? h("div", { class: "notes notes-inline" }, notes) : h("span"),
           h("div", { class: "bulk-actions" },

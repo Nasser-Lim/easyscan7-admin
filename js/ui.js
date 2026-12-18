@@ -30,6 +30,7 @@ export function clear(el) {
 
 // ── 아이콘 (정적 SVG) ──
 const ICONS = {
+  sum: '<path d="M19 7V4H5l8 8-8 8h14v-3"/>',
   sidebar: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9.5 4v16M15 10l-2 2 2 2"/>',
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -74,8 +75,8 @@ export function icon(name, cls = "ic") {
 // ── 업무 상수 ──
 // 운영 지국 — 백엔드 accounts.BRANCHES 와 같은 순서. 2026-12-04 파리·베이징·도쿄 개시.
 export const BRANCH = { newyork: "뉴욕", washington: "워싱턴", paris: "파리", beijing: "베이징", tokyo: "도쿄" };
-// 전체 계정으로 업로드하는 지국은 뉴욕뿐 — 나머지는 핵심 3계정만 올리고 기타 계정은 정산 출력에서 다룬다
-export const coreOnlyBranch = (branchId) => Boolean(branchId) && branchId in BRANCH && branchId !== "newyork";
+// 뉴욕·북경은 실비 증빙도 올리고 나머지는 핵심 3계정으로 입력한다.
+export const coreOnlyBranch = (branchId) => Boolean(branchId) && branchId in BRANCH && !["newyork", "beijing"].includes(branchId);
 // 특파원 명단 — 백엔드 accounts.CORRESPONDENTS 와 같게 유지한다(2026-12-04 특파원별 정산 전환).
 // 정산·한도·증빙 조회는 지국이 아니라 특파원 단위. 특파원이 한 명인 지국은 예전 증빙도 그 특파원 것으로 본다.
 export const CORRESPONDENTS = [
@@ -97,7 +98,7 @@ export function visibleCorrespondents(me) {
 // "워싱턴 · 이한석" — 특파원이 정해지지 않은 증빙은 "미지정"
 export function personText(branchId, correspondentId) {
   const branch = BRANCH[branchId] || branchId || "";
-  return `${branch} · ${correspondentName(correspondentId) || "특파원 미지정"}`;
+  return `${branch} · ${correspondentId === "shared" ? "지국 공용" : correspondentName(correspondentId) || "특파원 미지정"}`;
 }
 export const ACCOUNTS = ["경상비", "취재비", "차량유지비"]; // 한도·AI 검증·결재 대상(세 계정)
 // 그 밖의 계정 — 결재 없이 '보관'으로 제출되고 정산서 시트에 계정별로 합산된다(백엔드 accounts.py 와 같은 목록)
@@ -106,9 +107,14 @@ export const OTHER_ACCOUNTS = [
   "현지채용인 급여.시간외수당.상여", "현지채용인 의료비지원", "현지채용인 교통비지원", "급여조정표", "소방서 연납 비용",
 ];
 export const ALL_ACCOUNTS = [...ACCOUNTS, ...OTHER_ACCOUNTS];
-export const NON_REVIEW_ACCOUNT_LABEL = "비결재 · 기타";
+export const NON_REVIEW_ACCOUNT_LABEL = "비결재 (실비 증빙)";
+const BEIJING_OTHER_ACCOUNTS = ["체재비", "사택임차료", "사무실 임차료", "통신비", "은행수수료", "현지채용인 급여.시간외수당.상여", "시간외수당", "세금(사회보험료)", "출장비", "본국휴가항공권"];
 let bureauCatalog = null;
+const catalogs = {};
+export const sharedAccount = (a) => Boolean(a) && !["취재비", "차량유지비", "체재비", "사택임차료", "사택 임차료", "사택관리비", "사택 유틸비", "건강보험료", "통신비(사택)", "출장비", "본국휴가항공권"].includes(a);
+export const sharedEntry = (e) => e.costScope ? e.costScope === "shared" : sharedAccount(e.account);
 export function updateCatalog(branch, accounts) {
+  if (branch && accounts) catalogs[branch] = accounts;
   if (branch === "newyork" && accounts) bureauCatalog = accounts;
 }
 export function newYorkOtherAccounts() {
@@ -123,15 +129,25 @@ export function resubmittedBadge(entry) {
   return h("span", { class: "resubmitted", title: resubmission.comment || "반려 후 다시 제출했습니다" }, "재제출");
 }
 // 계정 선택 상자 — 세 계정 먼저, 그 밖은 비결재 계정 묶음
+export function selectableOtherAccounts(branch, value = "") {
+  if (coreOnlyBranch(branch)) return [];
+  const catalog = branch ? catalogs[branch] || (branch === "newyork" ? bureauCatalog : null)
+    : Object.assign({}, ...Object.values(catalogs));
+  const fallback = branch === "beijing" ? BEIJING_OTHER_ACCOUNTS : !branch ? [...new Set([...OTHER_ACCOUNTS, ...BEIJING_OTHER_ACCOUNTS])] : OTHER_ACCOUNTS;
+  const other = catalog && Object.keys(catalog).length
+    ? Object.keys(catalog).filter((a) => !isCoreAccount(a) && (catalog[a].enabled || a === value))
+    : [...fallback];
+  if (value && !isCoreAccount(value) && !other.includes(value)) other.push(value);
+  return other.map((name) => ({name, label: catalog?.[name]?.displayName || name}));
+}
+
 export function accountSelect(value, attrs = {}, { blank, branch } = {}) {
   const opt = (a, label = a) => h("option", { value: a, selected: a === value }, label);
-  const other = bureauCatalog
-    ? Object.keys(bureauCatalog).filter((a) => !isCoreAccount(a) && (bureauCatalog[a].enabled || a === value))
-    : OTHER_ACCOUNTS;
+  const other = selectableOtherAccounts(branch, value);
   return h("select", { class: "input", ...attrs },
     blank ? opt("", blank) : null,
     h("optgroup", { label: "결재 대상" }, ACCOUNTS.map((a) => opt(a))),
-    coreOnlyBranch(branch) ? null : h("optgroup", { label: NON_REVIEW_ACCOUNT_LABEL }, other.map((a) => opt(a, bureauCatalog?.[a]?.displayName || a))));
+    coreOnlyBranch(branch) ? null : h("optgroup", { label: NON_REVIEW_ACCOUNT_LABEL }, other.map(({name,label}) => opt(name, label))));
 }
 export const STATUS = {
   // 이름 규칙: 「지금 처리해야 하는 주체 + 행위」 — 누구 차례인지 바로 보이게
@@ -189,7 +205,8 @@ export const NOTICE = {
   SAME_ORDER_MERGED: ["같은 주문 병합", "warn"],
   ORPHAN_CONTINUATION: ["앞 문서 없음", "warn"],
   ORDER_EXISTS: ["주문번호 중복", "warn"],
-  ACCOUNT_DUPLICATE: ["다른 계정에 중복", "warn"],
+  QR_CONFLICT: ["QR 대조 필요", "warn"],
+  ACCOUNT_DUPLICATE: ["거래 중복 확인", "warn"],
   INCOMPLETE_FILE: ["읽지 못한 페이지", "warn"],
   DATE_OUT_OF_PERIOD: ["기간 밖 날짜", "warn"],
   QUARTER_OUTLIER: ["분기 확인", "warn"],

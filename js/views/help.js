@@ -1,8 +1,8 @@
 // 도움말 — 결재 흐름, 역할별 안내, 자주 묻는 질문, 현재 AI 적격 정책.
-import { api } from "../api.js?v=dcad6e7";
-import { ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL, ROLE, chip, clear, dateTime, displayTeamName, h, icon, spinner, policyVer } from "../ui.js?v=dcad6e7";
-import { BUILD, VERSION } from "../version.js?v=dcad6e7";
-import { pageHeader } from "./shell.js?v=dcad6e7";
+import { api } from "../api.js?v=f39585e";
+import { ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL, ROLE, chip, clear, dateTime, displayTeamName, h, icon, spinner, policyVer } from "../ui.js?v=f39585e";
+import { BUILD, VERSION } from "../version.js?v=f39585e";
+import { pageHeader } from "./shell.js?v=f39585e";
 
 const MY_TASK = {
   staff: "원본 확인 → 적요 작성 → 제출",
@@ -29,8 +29,10 @@ const FAQ = [
   ["비결재 증빙은 어떻게 올리나요?", `계정 목록의 ‘${NON_REVIEW_ACCOUNT_LABEL}’에서 통신비·급여·임차료 등 해당 계정을 골라 올리세요. 판독 후 자동 보관되며, 검토가 필요한 건은 증빙 상세에서 원본을 확인하고 보관하세요.`],
   ["전표에 붙일 증빙은 어떻게 받나요?", "'정산 출력'에서 계정별 [증빙 PDF]를 누르면 원본을 엑셀과 같은 번호·순서로 한 쪽에 한 장씩 모은 PDF 를 받습니다."],
   ["여기서 말하는 '결재'는 ERP 전표 결재인가요?", "아니요. 이 시스템 안의 결재(보도BIZ팀 분류 → 국제부장 전결)입니다. 재무팀 결재는 이 시스템에서 하지 않고 ERP 전표 결재에서 진행합니다."],
-  ["정산 엑셀은 어떻게 받나요?", "왼쪽 '정산 출력' 메뉴에서 기간을 고르고 [엑셀 내려받기]를 누르세요(지국 담당자·보도BIZ팀·재무팀). 재무팀 양식 그대로 정산서 시트(규정액·기타 계정 합계 자동 집계)와 세부내역 3개 시트(결재 완료분)가 나옵니다. 원화 등은 현재 환율로 환산해 넣고 세부사용내역에 원래 금액을 적습니다."],
-  ["같은 영수증을 두 번 올렸어요.", "같은 파일이거나 같은 주문·같은 날짜·같은 금액·같은 가게로 판단되면 새 증빙을 만들지 않고 기존 증빙에 합쳐지고, 증빙에 알림이 남습니다."],
+  ["개인 정산과 지국 공용은 어떻게 나누나요?", "취재비·차량유지비는 특파원별로, 경상비·사무실 임차료·통신비·급여는 지국 공용으로 모입니다. 공용 비용은 누가 올리든 같은 지국에서 함께 조회하고 정산합니다."],
+  ["여러 쪽 PDF도 올릴 수 있나요?", "한 번에 50개까지 선택할 수 있습니다. 파일당 최대 200쪽이며 한 파일씩 처리합니다. A4 한 쪽에 증빙 하나인 PDF는 페이지별로 판독하고, 표지 합계와 급여 부속 명세는 중복 집계하지 않습니다. 실패한 파일을 다시 올리면 저장된 성공 페이지의 판독을 재사용합니다."],
+  ["정산 엑셀은 어떻게 받나요?", "정산 출력에서 지국·공용 또는 특파원·기간을 고르세요. 지국용 요청서는 세부내역 3개 시트와 통합 정산서를, 본사용 내역서는 지급대상·적용환율·원화금액·근거를 제공합니다. 등록된 증빙을 집계하며, 과거 양식의 규정액이나 송금액은 재사용하지 않습니다. 송금·이월액과 미확인 환율은 파일에서 확인하세요."],
+  ["같은 영수증을 두 번 올렸어요.", "같은 파일은 한 번만 등록합니다. 다른 파일에서 비슷한 거래가 발견되면 따로 표시하니 중복 여부를 확인하세요. 파일 합계를 펼치면 개별 거래를 볼 수 있습니다."],
 ];
 
 // 화면 폭에 맞춰 재배치되는 결재선. 각 단계는 텍스트와 아이콘을 함께 제공한다.
@@ -58,7 +60,7 @@ function diagram(role) {
           h("span", { class: "text-bad" }, icon("x"), "불승인 · 지급 제외")))),
     h("div", { class: "approval-return" }, icon("return"), h("b", {}, "반려 → 지국 보완 → 재제출"),
       h("small", {}, "AI 정책 위반은 자동 반려 · 소명 제출 가능")),
-    h("div", { class: "approval-archive" }, icon("file"), h("b", {}, "비결재 · 기타"),
+    h("div", { class: "approval-archive" }, icon("file"), h("b", {}, "비결재 (실비 증빙)"),
       h("span", {}, "업로드 → 확인·보관")),
     h("div", { class: "approval-erp" }, icon("print"), "재무팀 결재는 ERP 전표에서 진행"));
 }

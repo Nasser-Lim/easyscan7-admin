@@ -1,16 +1,16 @@
 // 결재함 — 내 역할이 처리할 단계의 증빙(전 지국). 건별 또는 선택한 여러 건을 결재한다.
-import { api } from "../api.js?v=dcad6e7";
+import { api } from "../api.js?v=f39585e";
 import {
   BRANCH, ELIGIBILITY, personText, REVIEW_OUTCOME, ROLE, amountEditNote, chip, clear, confirmDialog, dateText, dateTime, displayTeamName, empty, errorText, h, icon, metricTile, mobileDisclosure, mobileReceiptCard, money,
-  promptDialog, quarterLabel, resubmittedBadge, select, spinner, statusChip, toast,
-} from "../ui.js?v=dcad6e7";
-import { isPeriodOf, periodOfEntry, periodControls, savedDateRange, unitName } from "../period.js?v=dcad6e7";
-import { aiGateMark } from "../aigate.js?v=dcad6e7";
-import { compactFlow } from "../flow.js?v=dcad6e7";
-import { createPager } from "../pager.js?v=dcad6e7";
-import { openDrawer, personCell } from "./entries.js?v=dcad6e7";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=dcad6e7";
-import { pageHeader, setNavBadge } from "./shell.js?v=dcad6e7";
+  promptDialog, quarterLabel, resubmittedBadge, select, sharedEntry, spinner, statusChip, toast,
+} from "../ui.js?v=f39585e";
+import { isPeriodOf, periodOfEntry, periodControls, savedDateRange, unitName } from "../period.js?v=f39585e";
+import { aiGateMark } from "../aigate.js?v=f39585e";
+import { compactFlow } from "../flow.js?v=f39585e";
+import { createPager } from "../pager.js?v=f39585e";
+import { openDrawer, personCell } from "./entries.js?v=f39585e";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=f39585e";
+import { pageHeader, setNavBadge } from "./shell.js?v=f39585e";
 
 const ROLE_GUIDE = {
   imc: "제출된 증빙을 원본과 대조해 적격 / 비적격으로 분류합니다. 적격은 바로 결재 완료되고, 비적격(사유 필수)은 국제부장 전결로 올라갑니다.",
@@ -227,7 +227,7 @@ export function renderInbox(el, { me }) {
               "tr",
               { class: `row-link${selected.has(e.id) ? " selected" : ""}${e.amountEdit ? " amount-edited" : ""}`, onclick: open },
               h("td", { class: "cell-check" }, selectOne(e)),
-              h("td", {}, personCell(e.branchId, e.correspondentId)),
+              h("td", {}, personCell(e.branchId, sharedEntry(e) ? "shared" : e.correspondentId)),
               h("td", { class: "mono" }, dateText(e.txnDate), h("div", { class: "cell-sub" }, quarterLabel(periodOfEntry(e)))),
               h("td", { class: "cell-merchant" },
                 h("div", { class: "cell-main" }, h("button", { class: "queue-open", type: "button", onclick: (event) => { event.stopPropagation(); open(); } }, e.merchantKo || e.merchant || "증빙 상세")),
@@ -247,7 +247,7 @@ export function renderInbox(el, { me }) {
         canBulk.length ? h("label", { class: "receipt-card-select-all" }, selectAll(), "이 페이지 전체 선택") : null,
         h("ul", { class: "receipt-cards", "aria-label": "결재할 증빙" }, pageRows.map((e) => mobileReceiptCard(e, {
           selection: canAct(e) ? selectOne(e) : null,
-          open: () => openDrawer(e.id, me, load), branch: personText(e.branchId, e.correspondentId),
+          open: () => openDrawer(e.id, me, load), branch: personText(e.branchId, sharedEntry(e) ? "shared" : e.correspondentId),
           statusDetail: statusDetail(e),
           below: h("dl", { class: "queue-card-meta" },
             h("dt", {}, "결재 단계"), h("dd", {}, compactFlow(e)),
@@ -299,7 +299,7 @@ export function renderInbox(el, { me }) {
             h("ul", { class: "reason-list" }, picked.map((e) => {
               const reasons = showReasons ? reasonParts(e).map(([k, v]) => `${k}: ${v}`).join(" · ") : "";
               return h("li", {}, h("b", {}, `${e.merchantKo || e.merchant || "증빙"} · ${money(e.amount, e.currency)}`),
-                ` · ${personText(e.branchId, e.correspondentId)} · ${dateText(e.txnDate)}`, reasons ? h("div", {}, reasons) : null);
+                ` · ${personText(e.branchId, sharedEntry(e) ? "shared" : e.correspondentId)} · ${dateText(e.txnDate)}`, reasons ? h("div", {}, reasons) : null);
             })))),
         confirm: action.label,
         danger: action.danger,

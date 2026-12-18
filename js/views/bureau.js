@@ -1,8 +1,8 @@
-import { api } from "../api.js?v=dcad6e7";
-import { branchFlag } from "../branchicons.js?v=dcad6e7";
+import { api } from "../api.js?v=f39585e";
+import { branchFlag } from "../branchicons.js?v=f39585e";
 import { BRANCH, CORRESPONDENTS, branchCorrespondents, chip, clear, confirmDialog, correspondentName, empty, errorText, field, h, icon,
-  select, spinner, toast, updateCatalog } from "../ui.js?v=dcad6e7";
-import { pageHeader } from "./shell.js?v=dcad6e7";
+  select, spinner, toast, updateCatalog } from "../ui.js?v=f39585e";
+import { pageHeader } from "./shell.js?v=f39585e";
 
 const control = (attrs) => h("input", { class: "input", ...attrs });
 const button = (label, action, primary = false) => h("button", {
@@ -31,7 +31,7 @@ export function renderBureau(el, { me }) {
   const editable = me.cloudData !== true;
   const sourceQuery = editable ? "" : "?source=cloud";
   const catalogBody = h("div", { class: "bureau-catalog-body" });
-  const branchTabs = h("div", { class: "branch-tabs", role: "group", "aria-label": "기타 계정 지국 선택" },
+  const branchTabs = h("div", { class: "branch-tabs", role: "group", "aria-label": "실비 증빙 계정 지국 선택" },
     Object.entries(BRANCH).map(([id, name]) => h("button", {
       type: "button", class: "branch-tab branch-name", "aria-pressed": String(id === selectedBranch),
       onclick: (e) => {
@@ -42,7 +42,7 @@ export function renderBureau(el, { me }) {
       },
     }, branchFlag(id), name)));
   const catalog = h("section", { class: "card bureau-catalog" },
-    h("div", { class: "card-head bureau-catalog-head" }, h("h2", { class: "card-title" }, "기타 계정 관리"), branchTabs),
+    h("div", { class: "card-head bureau-catalog-head" }, h("h2", { class: "card-title" }, "실비 증빙 계정 관리"), branchTabs),
     catalogBody);
   const staffBody = h("div", {}, spinner());
   const canManageStaff = me.role === "imc" || me.role === "admin";
@@ -52,8 +52,8 @@ export function renderBureau(el, { me }) {
         editable ? button("특파원 계정 추가", addStaff, true) : h("span", { class: "muted small" }, "연결된 운영 계정")),
       staffBody),
     h("section", { class: "card" }, captureLinks())) : null;
-  // 2026-12-04 회의 후속: 기타 계정 관리와 지국 담당 계정을 탭으로 나눈다(고른 탭은 이 창에서 기억)
-  const views = [["catalog", "기타 계정 관리", catalog], ["staff", "지국 담당 계정", staff]].filter(([, , node]) => node);
+  // 2026-12-04 회의 후속: 실비 증빙 계정 관리와 지국 담당 계정을 탭으로 나눈다(고른 탭은 이 창에서 기억)
+  const views = [["catalog", "실비 증빙 계정 관리", catalog], ["staff", "지국 담당 계정", staff]].filter(([, , node]) => node);
   let view = views.some(([id]) => id === sessionStorage.getItem(VIEW_KEY)) ? sessionStorage.getItem(VIEW_KEY) : views[0][0];
   const viewTabs = views.length < 2 ? null : h("div", { class: "branch-tabs bureau-view-tabs", role: "tablist", "aria-label": "지국 관리 화면" },
     views.map(([id, label]) => h("button", {
@@ -88,7 +88,7 @@ export function renderBureau(el, { me }) {
       drawCatalog(branch, accounts);
     } catch (err) {
       if (request !== catalogRequest) return;
-      const message = err.status === 404 ? "지국별 기타 계정 관리를 지원하는 API에 연결해 주세요." : errorText(err);
+      const message = err.status === 404 ? "지국별 실비 증빙 계정 관리를 지원하는 API에 연결해 주세요." : errorText(err);
       clear(catalogBody).append(h("p", { class: "card-error" }, message));
     }
   }
@@ -110,7 +110,7 @@ export function renderBureau(el, { me }) {
         h("thead", {}, h("tr", {}, h("th", {}, "계정과목"), h("th", { class: "bureau-template-col" }, "정산서 항목"),
           h("th", {}, "상태"), editable ? h("th", { "aria-label": "계정 관리" }) : null)),
         h("tbody", {}, accountRows)))
-        : empty("등록한 기타 계정이 없습니다"));
+        : empty("등록한 실비 증빙 계정이 없습니다"));
   }
 
   async function refreshCatalog(branch) {
@@ -128,7 +128,7 @@ export function renderBureau(el, { me }) {
     const enabled = control({ type: "checkbox" });
     enabled.checked = config?.enabled ?? true;
     if (!(await confirmDialog({
-      title: `${BRANCH[branch]} 기타 계정 ${config ? "편집" : "추가"}`,
+      title: `${BRANCH[branch]} 실비 증빙 계정 ${config ? "편집" : "추가"}`,
       message: h("div", { class: "stack" }, field("계정과목", nameInput), field("정산서 항목명", label),
         h("label", { class: "inline-check" }, enabled, branch === "newyork" ? "새 업로드에 사용" : "정산 출력에 표시")),
       confirm: "저장",
@@ -154,7 +154,7 @@ export function renderBureau(el, { me }) {
 
   async function deleteCatalog(branch, name, config) {
     if (!(await confirmDialog({
-      title: "기타 계정 삭제",
+      title: "실비 증빙 계정 삭제",
       message: h("div", {}, h("p", {}, `${BRANCH[branch]}의 ‘${accountLabel(name, config)}’ 계정을 목록에서 삭제할까요?`),
         h("p", { class: "muted small" }, "기존 증빙과 정산 기록은 유지됩니다.")),
       confirm: "삭제", danger: true,
@@ -162,7 +162,7 @@ export function renderBureau(el, { me }) {
     try {
       await api.del(`${catalogUrl(branch)}?name=${encodeURIComponent(name)}`);
       await refreshCatalog(branch);
-      toast("기타 계정을 삭제했습니다", "ok");
+      toast("실비 증빙 계정을 삭제했습니다", "ok");
     } catch (err) { toast(errorText(err), "bad"); }
   }
 

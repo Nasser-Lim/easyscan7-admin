@@ -1,21 +1,21 @@
 // 관리웹 진입점 — 세션 확인 → 로그인 화면 또는 앱 셸 + 해시 라우터.
-import { api, hasSession, logout, onSignedOut } from "./api.js?v=dcad6e7";
-import { clear, h, spinner, toast, errorText, updateCatalog, workSummaryDialog } from "./ui.js?v=dcad6e7";
-import { renderLogin } from "./views/login.js?v=dcad6e7";
-import { renderShell, setActiveNav } from "./views/shell.js?v=dcad6e7";
-import { renderHome } from "./views/home.js?v=dcad6e7";
-import { renderUpload } from "./views/upload.js?v=dcad6e7";
-import { renderEntries } from "./views/entries.js?v=dcad6e7";
-import { renderAccount } from "./views/account.js?v=dcad6e7";
-import { renderInbox, refreshInboxBadge } from "./views/inbox.js?v=dcad6e7";
-import { renderHelp } from "./views/help.js?v=dcad6e7";
-import { renderLimitSettings } from "./views/limitcfg.js?v=dcad6e7";
-import { renderPolicy } from "./views/policy.js?v=dcad6e7";
-import { renderSettle } from "./views/settle.js?v=dcad6e7";
-import { renderBureau } from "./views/bureau.js?v=dcad6e7";
-import { renderMaster } from "./views/master.js?v=dcad6e7";
-import { initUploadQueue, resetUploadQueue } from "./uploadjob.js?v=dcad6e7";
-import { loadMode } from "./period.js?v=dcad6e7";
+import { api, hasSession, logout, onSignedOut } from "./api.js?v=f39585e";
+import { BRANCH, clear, h, spinner, toast, errorText, updateCatalog, workSummaryDialog } from "./ui.js?v=f39585e";
+import { renderLogin } from "./views/login.js?v=f39585e";
+import { renderShell, setActiveNav } from "./views/shell.js?v=f39585e";
+import { renderHome } from "./views/home.js?v=f39585e";
+import { renderUpload } from "./views/upload.js?v=f39585e";
+import { renderEntries } from "./views/entries.js?v=f39585e";
+import { renderAccount } from "./views/account.js?v=f39585e";
+import { renderInbox, refreshInboxBadge } from "./views/inbox.js?v=f39585e";
+import { renderHelp } from "./views/help.js?v=f39585e";
+import { renderLimitSettings } from "./views/limitcfg.js?v=f39585e";
+import { renderPolicy } from "./views/policy.js?v=f39585e";
+import { renderSettle } from "./views/settle.js?v=f39585e";
+import { renderBureau } from "./views/bureau.js?v=f39585e";
+import { renderMaster } from "./views/master.js?v=f39585e";
+import { initUploadQueue, resetUploadQueue } from "./uploadjob.js?v=f39585e";
+import { loadMode } from "./period.js?v=f39585e";
 
 const app = document.getElementById("app");
 let me = null;
@@ -107,6 +107,10 @@ async function boot() {
     const [identity, , catalog] = await Promise.all([api.get("/me"), loadMode(), api.get("/accounts/catalog").catch(() => null)]);
     me = identity;
     updateCatalog(catalog?.branch, catalog?.accounts);
+    if (me.role !== "staff") await Promise.all(Object.keys(BRANCH).filter((branch) => branch !== catalog?.branch).map(async (branch) => {
+      const other = await api.get(`/accounts/catalog?branch=${branch}`).catch(() => null);
+      updateCatalog(other?.branch, other?.accounts);
+    }));
   } catch (e) {
     if (e.status !== 401) toast(errorText(e), "bad");
     logout();

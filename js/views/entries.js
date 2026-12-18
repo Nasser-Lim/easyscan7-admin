@@ -1,21 +1,23 @@
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=dcad6e7";
+import { api } from "../api.js?v=f39585e";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=dcad6e7";
+} from "../ui.js?v=f39585e";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=dcad6e7";
-import { aiGatePanel } from "../aigate.js?v=dcad6e7";
-import { branchFlag } from "../branchicons.js?v=dcad6e7";
-import { branchPersonFilters } from "../personfilter.js?v=dcad6e7";
-import { createPager } from "../pager.js?v=dcad6e7";
-import { compactFlow, flowDiagram } from "../flow.js?v=dcad6e7";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=dcad6e7";
-import { refreshInboxBadge } from "./inbox.js?v=dcad6e7";
-import { pageHeader } from "./shell.js?v=dcad6e7";
+  savedDateRange, unitName } from "../period.js?v=f39585e";
+import { aiGatePanel } from "../aigate.js?v=f39585e";
+import { branchFlag } from "../branchicons.js?v=f39585e";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=f39585e";
+import { createPager } from "../pager.js?v=f39585e";
+import { fileGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=f39585e";
+import { sharedEntry } from "../ui.js?v=f39585e";
+import { compactFlow, flowDiagram } from "../flow.js?v=f39585e";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=f39585e";
+import { refreshInboxBadge } from "./inbox.js?v=f39585e";
+import { pageHeader } from "./shell.js?v=f39585e";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_GROUPS = { writing: WRITING_STATUSES, review: IN_REVIEW };
@@ -40,6 +42,7 @@ export function renderEntries(el, { me, params, query }) {
   let rows = [];
   let loadRevision = 0;
   const selected = new Set();
+  const expanded = new Set();
 
   const linkedPeriod = query.get("period");
   const validLinkedPeriod = isPeriodOf(linkedPeriod) || isDateRange(linkedPeriod);
@@ -67,9 +70,10 @@ export function renderEntries(el, { me, params, query }) {
     if (branchChanged) load();
     else paint();
   }, { branchSelect: false });
-  if (!isStaff) state.branch = "all";
+  state.person = people.get().person;
+  state.branch = people.get().branch;
   const showPerson = !isStaff || !me.correspondentId;
-  const search = h("input", { class: "input input-sm", type: "search", placeholder: "가맹점·주문번호·적요 검색", value: state.q });
+  const search = h("input", { class: "input input-sm", type: "search", placeholder: "파일·지급대상·가맹점 검색", value: state.q });
   const kpiBar = h("div", { class: "kpis kpis-sm entries-kpis", role: "group", "aria-label": "상태 빠른 필터" });
   const accountButtons = ACCOUNT_PRESETS.map(([value, label]) => {
     const count = h("span", { class: "account-preset-count", "aria-hidden": "true" });
@@ -148,10 +152,10 @@ export function renderEntries(el, { me, params, query }) {
     const statusGroup = STATUS_GROUPS[state.status];
     const out = rows.filter(
       (e) =>
-        (!state.person || (state.person === "none" ? !e.correspondentId : e.correspondentId === state.person)) &&
+        matchesPerson(e, {branch: state.branch, person: state.person}) &&
         matchesAccount(state.account, e.account) &&
         (!state.status || (statusGroup ? statusGroup.has(e.status) : e.status === state.status)) &&
-        (!q || [e.merchant, e.merchantKo, e.orderNumber, e.memo, e.purpose].some((v) => v && String(v).toLowerCase().includes(q))),
+        (!q || [e.merchant, e.merchantKo, e.orderNumber, e.memo, e.purpose, e.settlementEvidence?.payee, e.sources?.[0]?.fileName].some((v) => v && String(v).toLowerCase().includes(q))),
     );
     const k = state.sort;
     return out.sort((a, b) => {
@@ -197,9 +201,25 @@ export function renderEntries(el, { me, params, query }) {
       clear(tableWrap).append(rows.length ? empty("조건에 맞는 증빙이 없습니다", "필터를 바꿔 보세요.") : empty(`${state.period ? periodCaption(state.period) : "등록된"} 증빙이 없습니다`));
       return;
     }
-    const pageRows = pager.slice(list); // 선택은 쪽을 넘어서도 유지하고, '전체 선택'은 지금 보이는 쪽만
-    pagerBox.append(pager.node(list.length));
-    const selectable = canWrite ? pageRows.filter((e) => EDITABLE_STATUS.has(e.status)) : [];
+    const groups = fileGroups(list);
+    const filtered = !!(state.q || state.period || state.account || state.status || state.person);
+    const pageRows = pager.slice(groups).flatMap(group => group.rows.length === 1 ? group.rows
+      : [{group}, ...(expanded.has(group.id) ? group.rows : [])]);
+    pagerBox.append(pager.node(groups.length));
+    const selectable = canWrite ? pageRows.filter(e => !e.group && EDITABLE_STATUS.has(e.status)) : [];
+    function heading(group, mobile) {
+      const toggle = h("button", {type:"button", class:"ef-heading", "aria-expanded": String(expanded.has(group.id)),
+        onclick: () => {
+          if (expanded.has(group.id)) {
+            expanded.delete(group.id);
+            group.rows.forEach(row => selected.delete(row.id));
+          } else expanded.add(group.id);
+          paint();
+          [...tableWrap.querySelectorAll(".ef-heading")].find(el => el.dataset.key === group.id && el.offsetWidth)?.focus({preventScroll:true});
+        }, dataset:{key:group.id}}, fileHeading(group, {filtered}));
+      return mobile ? h("li", {class:"ef-mobile"}, toggle)
+        : h("tr", {class:"ef-row"}, h("td", {colspan:8 + Number(showPerson) + (canWrite ? 2 : 0)}, toggle));
+    }
     const selectAll = () => {
       const all = h("input", { type: "checkbox", class: "check", "aria-label": "이 페이지 전체 선택", disabled: !selectable.length });
       all.checked = selectable.length > 0 && selectable.every((e) => selected.has(e.id));
@@ -250,19 +270,20 @@ export function renderEntries(el, { me, params, query }) {
           "tbody",
           {},
           pageRows.map((e) => {
+            if (e.group) return heading(e.group, false);
             const notes = (e.notices || []).length;
-            const merchantMeta = [e.merchantKo && e.merchantKo !== e.merchant ? e.merchant : null,
+            const merchantMeta = [e.settlementEvidence?.service_period, e.merchantKo && e.merchantKo !== e.merchant ? e.merchant : null,
               e.orderNumber ? `#${e.orderNumber}` : null].filter(Boolean).join(" · ");
             return h(
               "tr",
               { class: `row-link${selected.has(e.id) ? " selected" : ""}${e.amountEdit ? " amount-edited" : ""}`, onclick: () => open(e.id) },
               canWrite ? h("td", { class: "cell-check" }, selectOne(e)) : null,
-              showPerson ? h("td", {}, personCell(e.branchId, e.correspondentId)) : null,
+              showPerson ? h("td", {}, personCell(e.branchId, sharedEntry(e) ? "shared" : e.correspondentId)) : null,
               h("td", { class: "mono" }, dateText(e.txnDate), h("div", { class: "q-line" }, periodBadge(periodOfEntry(e), currentPeriod()))),
               h(
                 "td",
                 { class: "cell-merchant" },
-                h("div", { class: "cell-main", title: e.merchantKo || e.merchant || null }, e.merchantKo || e.merchant || "—", notes ? h("span", { class: "dot-note", title: `알림 ${notes}건` }) : null),
+                h("div", { class: "cell-main", title: e.merchantKo || e.merchant || null }, e.settlementEvidence?.payee || e.merchantKo || e.merchant || "—", notes ? h("span", { class: "dot-note", title: `알림 ${notes}건` }) : null),
                 merchantMeta ? h("div", { class: "cell-sub", title: merchantMeta }, merchantMeta) : null,
               ),
               h("td", {}, e.account ? h("span", { class: "clip clip-account", title: e.account }, e.account) : h("span", { class: "text-warn" }, "계정 미분류")),
@@ -280,9 +301,9 @@ export function renderEntries(el, { me, params, query }) {
       ),
       h("div", { class: "mobile-receipts" },
         selectable.length ? h("label", { class: "receipt-card-select-all" }, selectAll(), "이 페이지 전체 선택") : null,
-        h("ul", { class: "receipt-cards", "aria-label": "증빙 목록" }, pageRows.map((e) => mobileReceiptCard(e, {
+        h("ul", { class: "receipt-cards", "aria-label": "증빙 목록" }, pageRows.map((e) => e.group ? heading(e.group, true) : mobileReceiptCard(e, {
           selection: canWrite && EDITABLE_STATUS.has(e.status) ? selectOne(e) : null,
-          open: () => open(e.id), branch: showPerson ? personText(e.branchId, e.correspondentId) : null,
+          open: () => open(e.id), branch: showPerson ? personText(e.branchId, sharedEntry(e) ? "shared" : e.correspondentId) : null,
           below: [compactFlow(e), e.ineligibleAmount > 0 ? h("span", { class: "text-bad" }, `한도 초과 ${money(e.ineligibleAmount, e.currency)}`) : null],
         })))),
     );
@@ -441,7 +462,7 @@ export function renderEntries(el, { me, params, query }) {
       }
     }
     const parts = [`${done}건 제출`];
-    if (filed) parts.push(`${filed}건 보관(기타 계정)`);
+    if (filed) parts.push(`${filed}건 보관(실비 증빙)`);
     if (aiReturned) parts.push(`${aiReturned}건은 AI 1차 검증에서 정책 위반으로 자동 반려(증빙을 열어 사유 확인 · 소명 후 재제출 가능)`);
     if (failed.length) parts.push(`${failed.length}건 실패 — ${failed[0]}`);
     toast(parts.join(" · "), failed.length ? "bad" : aiReturned ? "warn" : "ok", aiReturned || failed.length ? 7000 : undefined);
@@ -465,7 +486,7 @@ export function renderEntries(el, { me, params, query }) {
 // 제출 전 확인(G1) — 인식 오류를 놓치지 않게 금액·사용일·가맹점을 크게 보여 주고 1차 책임을 알린다
 // 목록의 지국 · 특파원 칸 — 지국(국기)과 특파원 이름 두 줄. 특파원이 없으면 '특파원 미지정' 경고
 export function personCell(branchId, correspondentId) {
-  const name = correspondentName(correspondentId);
+  const name = correspondentId === "shared" ? "지국 공용" : correspondentName(correspondentId);
   return h("div", { class: "person-cell" },
     h("div", { class: "cell-main branch-name" }, branchFlag(branchId), BRANCH[branchId] || branchId || "—"),
     h("div", { class: name ? "cell-sub" : "cell-sub text-warn" }, name || "특파원 미지정"));
@@ -528,7 +549,7 @@ export function openDrawer(id, me, onChanged, source = "local") {
     .then((e) => {
       if (!back.isConnected) return;
       clear(titleEl).append(h("span", { class: "drawer-merchant" }, e.merchantKo || e.merchant || "증빙 상세"), statusChip(e.status));
-      const meta = [cloud ? "운영 클라우드 · 조회" : null, personText(e.branchId, e.correspondentId), e.account, quarterLabel(periodOfEntry(e)), e.orderNumber ? `주문 #${e.orderNumber}` : null].filter(Boolean).join(" · ");
+      const meta = [cloud ? "운영 클라우드 · 조회" : null, personText(e.branchId, sharedEntry(e) ? "shared" : e.correspondentId), e.account, quarterLabel(periodOfEntry(e)), e.orderNumber ? `주문 #${e.orderNumber}` : null].filter(Boolean).join(" · ");
       clear(subEl).append(meta, h("span", { class: "drawer-id" }, `${meta ? " · " : ""}ID ${e.id}`));
       const form = detailForm(e, me, cloud);
       dirty = form.dirty;
@@ -547,12 +568,13 @@ export function openDrawer(id, me, onChanged, source = "local") {
 
 // 증빙의 특파원 — 정산·한도 단위. 보도BIZ팀·재무팀·관리자는 특파원을 지정·변경할 수 있다(미지정인 예전 증빙 정리용).
 function correspondentRow(e, me, cloud, onSaved) {
+  if (sharedEntry(e)) return h("div", { class: "detail-person detail-shared" }, icon("home"), h("strong", {}, `${BRANCH[e.branchId]}지국 공용`));
   const people = branchCorrespondents(e.branchId);
   const canAssign = !cloud && ["imc", "finance", "admin"].includes(me.role) && people.length > 1;
   const missing = !e.correspondentId;
   if (!canAssign) {
     return h("div", { class: `detail-person${missing ? " detail-person-missing" : ""}` },
-      h("span", { class: "detail-amount-label" }, "특파원"), h("strong", {}, personText(e.branchId, e.correspondentId)),
+      h("span", { class: "detail-amount-label" }, "특파원"), h("strong", {}, personText(e.branchId, sharedEntry(e) ? "shared" : e.correspondentId)),
       missing ? h("span", { class: "muted small" }, "특파원이 정해지지 않아 정산에서 빠집니다. 본사에 지정을 요청하세요.") : null);
   }
   const pick = select([["", "특파원 선택"], ...people.map((c) => [c.id, c.name])], e.correspondentId || "", { class: "input input-sm", "aria-label": "특파원" });
@@ -783,18 +805,51 @@ function detailForm(e, me, readOnly = false) {
   syncQuarterHint();
   const original = Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, el.value]));
   const reportMeta = e.settlementEvidence || {};
-  const showReport = e.branchId === "newyork" && e.account && !isCoreAccount(e.account);
+  const showReport = ["newyork", "beijing"].includes(e.branchId) && e.account && !isCoreAccount(e.account);
   const reportInput = (k, maxlength) => h("input", { class: "input", type: "text", maxlength, value: reportMeta[k] || "", disabled: !editable });
   const reportFields = showReport ? {
     payee: reportInput("payee", 200), service_period: reportInput("service_period", 120), basis: reportInput("basis", 500),
+    usd_rate: showReport ? h("input", {class: "input", type: "number", min: "0.000001", step: "any", value: reportMeta.usd_rate ?? "", disabled: !editable}) : null,
+    krw_per_usd: showReport ? h("input", {class: "input", type: "number", min: "0.000001", step: "any", value: reportMeta.krw_per_usd ?? "", disabled: !editable}) : null,
     site: e.account === "통신비" ? select([["", "미확인"], ["office", "사무실"], ["housing", "사택"]], reportMeta.site || "", { disabled: !editable }) : null,
   } : null;
   const payrollAccount = "현지채용인 급여.시간외수당.상여";
-  const confirmedPay = new Map((reportMeta.payroll_components || []).map((x) => [x.kind, x.net_amount]));
-  const payrollInputs = showReport && e.account === payrollAccount ? [["salary", "급여"], ["overtime", "시간외수당"], ["bonus", "상여"]].map(([kind, label]) => {
-    const input = h("input", { class: "input num", type: "number", min: "0", step: "0.01", value: confirmedPay.get(kind) ?? "", disabled: !editable });
-    return { kind, label, input };
-  }) : [];
+  const payKinds = [["salary", "급여"], ["overtime", "시간외수당"], ["bonus", "상여"], ["tax", "세금·사회보험료"], ["fee", "관리 수수료"]];
+  const parts = reportMeta.payroll_components?.length ? reportMeta.payroll_components : payKinds.map(([kind]) => ({kind}));
+  let payrollStructureChanged = false;
+  const payrollInputs = showReport && e.account === payrollAccount ? parts.map((part) => ({
+    kind: select(payKinds, part.kind, {disabled: !editable, "aria-label": "지급 항목"}),
+    label: payKinds.find(([kind]) => kind === part.kind)?.[1] || part.kind,
+    original: part,
+    payee: h("input", {class: "input", type: "text", maxlength: 200, "aria-label": "직원 이름", value: part.payee || reportMeta.payee || "", disabled: !editable}),
+    input: h("input", {class: "input num", type: "number", min: "0", step: "0.01", value: part.net_amount ?? "", disabled: !editable}),
+  })) : [];
+  let lastPayee = reportMeta.payee || "";
+  reportFields?.payee.addEventListener("input", () => {
+    const next = reportFields.payee.value.trim();
+    for (const part of payrollInputs) {
+      if (part.payee.value.trim() === lastPayee) part.payee.value = next;
+    }
+    lastPayee = next;
+  });
+  const payrollList = h("div", {class: "payroll-list"});
+  function drawPayroll() {
+    payrollList.replaceChildren(...payrollInputs.map((part, index) => h("div", {class: "payroll-component"},
+      field("지급 항목", part.kind), field("직원 이름", part.payee), field("금액", part.input),
+      editable ? h("button", {type: "button", class: "icon-btn icon-btn-danger", "aria-label": `지급 항목 ${index + 1} 삭제`, onclick: () => {
+        payrollInputs.splice(index, 1); payrollStructureChanged = true; drawPayroll();
+      }}, icon("trash")) : null)));
+  }
+  drawPayroll();
+  const payrollAdd = showReport && e.account === payrollAccount && editable ? h("button", {
+    type: "button", class: "btn btn-ghost btn-sm", onclick: () => {
+      if (payrollInputs.length >= 30) return toast("지급 항목은 30개까지 입력할 수 있습니다", "warn");
+      payrollInputs.push({original: {}, kind: select(payKinds, "salary"),
+        payee: h("input", {class: "input", maxlength: 200, "aria-label": "직원 이름"}),
+        input: h("input", {class: "input num", type: "number", min: "0", step: "0.01", "aria-label": "금액"})});
+      payrollStructureChanged = true; drawPayroll(); payrollInputs.at(-1).payee.focus();
+    },
+  }, icon("plus"), "직원·지급 항목 추가") : null;
   const paymentConfirmed = showReport && e.paymentPending ? h("input", { type: "checkbox", class: "check", disabled: !editable }) : null;
   const memoHint = h("span", { class: "field-hint" });
   const syncMemoHint = () => {
@@ -846,7 +901,7 @@ function detailForm(e, me, readOnly = false) {
     "div",
     { class: "detail-form" },
     amountHead,
-    flowDiagram(e),
+    showReport ? expenseFacts(e) : flowDiagram(e),
     aiGatePanel(e.aiGate, me.role === "staff" ? "staff" : "reviewer"),
     banners.length ? h("div", { class: "banners" }, banners) : null,
     h("div", { class: "section-label" }, "증빙 정보"),
@@ -857,19 +912,20 @@ function detailForm(e, me, readOnly = false) {
       field("사용일", mark("txnDate", inputs.txnDate)),
       field(`금액 (${cur})`, mark("amount", inputs.amount)),
       h("label", { class: "field" }, h("span", { class: "field-label" }, `정산 ${unitName()}`), inputs.quarter, quarterHint),
-      field("가맹점 (원문)", mark("merchant", inputs.merchant)),
-      field("가맹점 (한글)", inputs.merchantKo),
+      field(showReport ? "거래처 (원문)" : "가맹점 (원문)", mark("merchant", inputs.merchant)),
+      field(showReport ? "거래처 (한글)" : "가맹점 (한글)", inputs.merchantKo),
       h("label", { class: "field span-2" }, h("span", { class: "field-label field-label-memo" }, "적요", memoTip), inputs.memo, memoHint),
     ),
-    reportFields ? h("details", { class: "entry-report-fields", open: Boolean(paymentConfirmed) },
-      h("summary", { class: "section-label" }, "정산내역서 항목"),
+    reportFields ? h("details", { class: "entry-report-fields", open: Boolean(paymentConfirmed || (editable && e.status === "flagged")) },
+      h("summary", { class: "section-label" }, icon("sliders"), "지급 정보 · 환율"),
       h("div", { class: "form-grid" },
         field("지급대상", reportFields.payee), field("사용기간", reportFields.service_period),
         field("관련근거", reportFields.basis), reportFields.site ? field("통신비 사용처", reportFields.site) : null,
         paymentConfirmed ? h("label", { class: "inline-check" }, paymentConfirmed, "결제 확정을 원본과 대조했습니다") : null,
-        payrollInputs.map(({ label, input }) => field(`${label} 실지급액`, input)),
+        payrollList, payrollAdd,
+        field("지국 통화 / USD", reportFields.usd_rate), field("KRW / USD", reportFields.krw_per_usd),
         payrollInputs.length ? h("p", { class: "field-hint span-2" }, "항목별 실지급액을 확인한 경우에만 입력하세요. 합계는 증빙 금액과 같아야 합니다.") : null)) : null,
-    h("div", { class: "section-label" }, "AI 인식 정보"),
+    h("details", {class:"ef-raw", open: !showReport}, h("summary", {class:"section-label"}, icon("receipt"), "AI 인식 정보"),
     h(
       "dl",
       { class: "kv kv-compact" },
@@ -878,10 +934,11 @@ function detailForm(e, me, readOnly = false) {
       e.discountAmount ? [h("dt", {}, "할인"), h("dd", {}, `− ${money(e.discountAmount, cur)}`)] : null,
       h("dt", {}, "인쇄 합계"), h("dd", {}, money(e.printedTotal, cur)),
       h("dt", {}, "수기 합계"), h("dd", {}, e.handwrittenTotal != null ? money(e.handwrittenTotal, cur) : "—"),
-      h("dt", {}, "팁"), h("dd", {}, e.tipAmount != null ? money(e.tipAmount, cur) : "—"),
+      e.tipAmount != null ? [h("dt", {}, "팁"), h("dd", {}, money(e.tipAmount, cur))] : null,
       e.itemsSummaryKo ? [h("dt", {}, "품목 요약"), h("dd", {}, e.itemsSummaryKo)] : null,
       h("dt", {}, "등록"), h("dd", {}, `${dateTime(e.createdAt)} · ${e.via === "intake" ? "관리웹 업로드" : "촬영앱"}`),
       e.updatedAt ? [h("dt", {}, "최종 수정"), h("dd", {}, dateTime(e.updatedAt))] : null,
+    ),
     ),
     approvalTimeline(e),
     items.length
@@ -919,11 +976,11 @@ function detailForm(e, me, readOnly = false) {
     }
     if (reportFields && !isCoreAccount(inputs.account.value)) {
       const meta = Object.fromEntries(Object.entries(reportFields)
-        .filter(([key, input]) => input && input.value.trim() !== (reportMeta[key] || ""))
-        .map(([key, input]) => [key, input.value.trim() || null]));
-      if (inputs.account.value === payrollAccount && payrollInputs.some(({ kind, input }) => input.value !== String(confirmedPay.get(kind) ?? ""))) {
+        .filter(([key, input]) => input && input.value.trim() !== String(reportMeta[key] ?? ""))
+        .map(([key, input]) => [key, input.value === "" ? null : ["usd_rate", "krw_per_usd"].includes(key) ? Number(input.value) : input.value.trim()]));
+      if (inputs.account.value === payrollAccount && (payrollStructureChanged || payrollInputs.some(({ original, kind, input, payee }) => kind.value !== (original.kind || "salary") || input.value !== String(original.net_amount ?? "") || payee.value.trim() !== (original.payee || reportMeta.payee || "")))) {
         meta.payroll_components = payrollInputs.filter(({ input }) => input.value !== "")
-          .map(({ kind, input }) => ({ kind, net_amount: Number(input.value) }));
+          .map(({ kind, input, payee }) => ({ kind: kind.value, net_amount: Number(input.value), payee: payee.value.trim() || null }));
       }
       if (Object.keys(meta).length) out.settlementEvidence = meta;
       if (paymentConfirmed?.checked) out.paymentPending = false;

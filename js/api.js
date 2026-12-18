@@ -113,7 +113,7 @@ async function token() {
   return session.idToken;
 }
 
-async function request(path, { method = "GET", json, form } = {}) {
+async function request(path, { method = "GET", json, form, signal } = {}) {
   let t;
   try {
     t = await token();
@@ -129,7 +129,7 @@ async function request(path, { method = "GET", json, form } = {}) {
   } else if (form) {
     body = form;
   }
-  const r = await fetch(C.apiBase + path, { method, headers, body });
+  const r = await fetch(C.apiBase + path, { method, headers, body, signal });
   if (r.status === 401) {
     logout();
     throw new ApiError(401, "세션이 만료되었습니다. 다시 로그인하세요.");
@@ -150,6 +150,8 @@ async function postFormProgress(path, form, { onUpload, onSent } = {}) {
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
     x.open("POST", C.apiBase + path);
+    x.timeout = 930000;
+    x.ontimeout = () => reject(new ApiError(504, "서버 응답 시간이 초과되었습니다."));
     x.setRequestHeader("Authorization", `Bearer ${t}`);
     x.upload.onprogress = (e) => e.lengthComputable && onUpload && onUpload(e.loaded, e.total);
     x.upload.onload = () => onSent && onSent();
@@ -181,7 +183,7 @@ async function parse(r) {
 }
 
 export const api = {
-  get: (p) => request(p).then(parse),
+  get: (p, signal) => request(p, {signal}).then(parse),
   post: (p, json) => request(p, { method: "POST", json }).then(parse),
   put: (p, json) => request(p, { method: "PUT", json }).then(parse),
   patch: (p, json) => request(p, { method: "PATCH", json }).then(parse),

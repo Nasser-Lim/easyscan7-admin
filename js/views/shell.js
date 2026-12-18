@@ -1,7 +1,7 @@
 // 앱 셸 — 상단 헤더(SBS EASY SCAN 로고), 왼쪽 메뉴, 본문.
-import { logout } from "../api.js?v=dcad6e7";
-import { ACCT, BRANCH, ROLE, h, icon, tip } from "../ui.js?v=dcad6e7";
-import { BUILD, VERSION } from "../version.js?v=dcad6e7";
+import { logout } from "../api.js?v=f39585e";
+import { ACCT, BRANCH, ROLE, h, icon, tip } from "../ui.js?v=f39585e";
+import { BUILD, VERSION } from "../version.js?v=f39585e";
 
 const NAV_KEY = "es7.navCollapsed";
 let navLinks = [];
@@ -18,8 +18,8 @@ export function renderShell(root, me, nav) {
     h(
       "a",
       { class: "brand", href: "#/" },
-      h("img", { class: "brand-logo", src: "assets/sbs-easyscan.png", alt: "SBS EASY SCAN", width: 735, height: 110 }),
-      h("img", { class: "brand-logo-print", src: "assets/sbs-easyscan-b.png", alt: "SBS EASY SCAN", width: 735, height: 110 }),
+      h("img", { class: "brand-logo", src: new URL("../../assets/sbs-easyscan.png", import.meta.url).href, alt: "SBS EASY SCAN", width: 735, height: 110 }),
+      h("img", { class: "brand-logo-print", src: new URL("../../assets/sbs-easyscan-b.png", import.meta.url).href, alt: "SBS EASY SCAN", width: 735, height: 110 }),
       h("span", { class: "brand-divider", "aria-hidden": "true" }),
       h("span", { class: "brand-name" }, "해외지국 AI 정산관리"),
     ),

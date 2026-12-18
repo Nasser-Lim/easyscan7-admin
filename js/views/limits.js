@@ -1,8 +1,8 @@
 // 한도 현황 카드 — 계정별 사용액·한도·사용률을 원장(ledger) 표로. 기간은 정산 방식에 따라 월 또는 분기(월 한도 = 분기 ÷ 3).
-import { api } from "../api.js?v=dcad6e7";
-import { fxStrip, loadFx } from "../fx.js?v=dcad6e7";
-import { CORP_CARD_NOTE, clear, h, icon, money, spinner, tip } from "../ui.js?v=dcad6e7";
-import { isDateRange, periodCaption } from "../period.js?v=dcad6e7";
+import { api } from "../api.js?v=f39585e";
+import { fxStrip, loadFx } from "../fx.js?v=f39585e";
+import { CORP_CARD_NOTE, clear, h, icon, money, sharedAccount, spinner, tip } from "../ui.js?v=f39585e";
+import { isDateRange, periodCaption } from "../period.js?v=f39585e";
 
 export function limitsCard(period, { compact = false } = {}) {
   const monthly = /^\d{4}-\d{2}$/.test(period);
@@ -62,7 +62,7 @@ async function load(body, period, fxBar) {
             h(
               "tr",
               {},
-              h("td", {}, h("div", { class: "cell-main" }, acc), h("div", { class: "cell-sub limit-count" }, `${s.count}건`, s.fxCount ? ` · 지역 외 ${s.fxCount}건` : "")),
+              h("td", {}, h("div", { class: "cell-main" }, acc, sharedAccount(acc) ? h("span", {class: "scope-inline", title: "지국 공용 한도"}, icon("home"), "공용") : null), h("div", { class: "cell-sub limit-count" }, `${s.count}건`, s.fxCount ? ` · 지역 외 ${s.fxCount}건` : "")),
               h("td", { class: "num" }, money(s.used, cur), s.ineligible > 0 ? h("div", { class: "cell-sub text-bad" }, `비적격 ${money(s.ineligible, cur)}`) : null),
               range ? null : [h("td", { class: "num muted" }, money(s.limit, cur)),
                 h("td", { class: "num col-usage" }, usage(pctOf(s.used, s.limit)))],

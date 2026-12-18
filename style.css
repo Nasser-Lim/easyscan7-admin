@@ -1747,3 +1747,143 @@ select.input { padding-right: 28px; }
 @media (max-width: 700px) {
   .approval-route + .approval-route::before { display: none; }
 }
+/* 정산 작업대 — 공용/개인 구분, 출력 상태, 원본 확인에 집중한다. */
+:root {
+  --canvas: #f3f5f8;
+  --surface-2: #f6f8fb;
+  --line: #e0e6ef;
+  --line-strong: #c8d3e1;
+  --sbs-blue: #1759b0;
+  --sbs-blue-700: #154b91;
+  --sbs-blue-900: #132c4a;
+  --sbs-sky-50: #eef4ff;
+  --radius: 16px;
+  --shadow-1: 0 3px 16px #142c4610;
+}
+.sidebar { background: linear-gradient(170deg, #152f4a, #101f32); }
+.nav-link { border-radius: 10px; margin-block: 3px; }
+.nav-link.active { background: #ffffff18; box-shadow: inset 3px 0 #71c5e8; }
+.card { border-color: #e1e7ef; box-shadow: var(--shadow-1); }
+.card-head { min-width: 0; }
+.card-title { letter-spacing: -.025em; }
+.btn { border-radius: 9px; transition: background .16s, box-shadow .16s, transform .16s; }
+.btn-primary { box-shadow: 0 3px 8px #1759b025; }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.input:focus { border-color: #5a8bc6; box-shadow: 0 0 0 3px #1759b012; }
+.table thead th { background: #f5f7fa; color: #516175; font-size: 12px; letter-spacing: .02em; }
+.table tbody tr:hover { background: #f7faff; }
+.kpi { border: 1px solid #e1e7ef; border-radius: 15px; gap: 5px 12px; padding: 17px 15px; }
+.kpi-icon { width: 38px; height: 38px; border-radius: 12px; }
+.kpi-icon .ic { width: 20px; height: 20px; }
+.kpi-link[aria-pressed="true"] { border-color: #92b4dd; box-shadow: 0 0 0 2px #1759b00b; }
+.receipt-card { border-radius: 15px; border-color: #e1e7ef; box-shadow: var(--shadow-1); }
+.receipt-card-top strong { font-size: 16px; }
+.settle-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 20px; }
+.settle-destinations { min-width: 0; display: grid; gap: 14px; }
+.settle-bureau-tabs { display: flex; overflow-x: auto; gap: 6px; padding: 2px 0; }
+.settle-bureau-tabs .branch-tab { flex-shrink: 0; background: transparent; border-color: transparent; padding: 8px 12px; }
+.settle-bureau-tabs .branch-tab[aria-pressed="true"] { background: #eef4ff; border-color: #c7d9f0; color: #174b8c; }
+.settle-scope-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.settle-scope-tab { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 15px; font: inherit; font-size: 13px; font-weight: 650; border: 1px solid var(--line); border-radius: 11px; background: white; color: var(--text-2); cursor: pointer; }
+.settle-scope-tab .ic { color: #6b83a0; }
+.settle-scope-tab[aria-pressed="true"] { background: #162e4a; color: white; border-color: #162e4a; box-shadow: 0 3px 9px #162e4a20; }
+.settle-scope-tab[aria-pressed="true"] .ic { color: #90d3e9; }
+.settle-report > .card-head { background: #172f4b; padding-block: 20px; color: white; border-radius: 15px 15px 0 0; }
+.settle-report > .card-head .card-title, .settle-report > .card-head .card-meta { color: #f3f7fd; }
+.settle-accounts-head { padding-block: 22px; }
+.settle-accounts-total { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.settle-accounts-total strong { font-size: 25px; letter-spacing: -.03em; }
+.settle-ready-ring { width: 42px; height: 42px; flex-shrink: 0; }
+.ready-track { fill: none; stroke: #e4eaf0; stroke-width: 4; }
+.ready-fill { fill: none; stroke: #1b8a78; stroke-width: 4; stroke-linecap: round; }
+.account-visual { display: flex; align-items: center; gap: 10px; }
+.account-visual .ic { width: 30px; height: 30px; padding: 6px; color: #35608c; background: #edf3fa; border-radius: 9px; }
+.settle-group-head { padding-block: 15px; }
+.settle-other { background: #fbfcfe; }
+.settle-foot { background: #f8fafc; border-radius: 0 0 15px 15px; }
+.upload-scope, .scope-inline { display: inline-flex; align-items: center; gap: 5px; color: #255b8c; background: #eef4fc; border-radius: 7px; padding: 4px 8px; font-size: 12px; font-weight: 650; }
+.scope-inline { margin-left: 6px; font-size: 10px; }
+.scope-inline .ic { width: 11px; height: 11px; }
+.detail-shared { color: #175974; background: #edf7f8; border-color: #cbe0e3; }
+.payroll-list { display: grid; grid-column: 1 / -1; gap: 10px; }
+.payroll-list:empty { display: none; }
+.payroll-component { display: grid; grid-template-columns: 1fr 1.2fr 1fr auto; align-items: end; gap: 10px; padding: 12px; background: #f5f8fc; border: 1px solid var(--line); border-radius: 10px; }
+.dropzone { min-height: 205px; background: radial-gradient(ellipse at 50% 15%, #eaf2ff 0, #fafcff 65%); border: 1px dashed #a8bfd8; border-radius: 15px; gap: 8px; }
+.dropzone-ic { width: 58px; height: 58px; padding: 16px; border-radius: 18px; background: white; box-shadow: 0 5px 20px #1759b012; }
+.dropzone-title { font-size: 16px; }
+.file-row { border-radius: 11px; background: #f6f8fb; border-color: transparent; }
+.branch-group-head { margin-top: 22px; font-size: 17px; }
+.branch-group-head .muted { font-weight: 450; font-size: 12px; }
+.branch-card .bc-icon { background: #f0f5fc; border-radius: 14px; }
+@media (max-width: 1000px) {
+  .settle-pick { grid-template-columns: 1fr; gap: 16px; }
+}
+@media (max-width: 600px) {
+  .settle-scope-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .settle-scope-tab { padding: 11px 8px; font-size: 12px; }
+  .settle-report > .card-head { padding-block: 16px; }
+  .settle-accounts-head { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .settle-accounts-total { width: 100%; }
+  .settle-accounts-total strong { font-size: 23px; margin-left: auto; }
+  .account-visual { gap: 6px; }
+  .account-visual .ic { width: 25px; height: 25px; padding: 5px; }
+  .kpi { padding: 12px; }
+  .dropzone { min-height: 175px; }
+  .dropzone-desc { font-size: 11px; }
+  .settle-foot .bulk-actions { display: grid; grid-template-columns: 1fr; width: 100%; }
+  .payroll-component { grid-template-columns: 1fr 1fr; }
+  .payroll-component > .field:nth-child(2) { grid-column: 2; }
+  .payroll-component > .icon-btn { justify-self: end; }
+}
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+
+/* 원본 파일 → 합계 → 거래, 실비 지급 내역 */
+.ef-guide {display:grid; gap:14px}
+.ef-example {display:grid; grid-template-columns:1fr auto 1fr; gap:8px; align-items:center; color:#7492ae; font-size:13px; font-weight:650}
+.ef-example div {display:flex; flex-direction:column; align-items:center; gap:7px; padding:12px 4px; border-radius:12px; background:#f2f6fc; color:#456581}
+.ef-example div:last-child {background:#e5f5f2; color:#087669}
+.ef-stack {position:relative; display:flex}
+.ef-stack .ic + .ic {position:absolute; left:-5px; top:-3px; background:#f2f6fc}
+.ef-example div .ic {width:23px; height:23px}
+.ef-file,.ef-mobile,.ef-facts {border:1px solid #d9e4ee; border-radius:13px; overflow:hidden; background:white}
+.ef-file {margin-top:12px}
+.table tr.ef-row > td {padding:0; white-space:normal}
+.ef-heading,.ef-line {appearance:none; width:100%; border:0; cursor:pointer; font:inherit; color:#163657; text-align:left; display:flex; gap:12px; padding:14px 16px; align-items:center; background:linear-gradient(105deg,#edf5ff,#f8fbff 68%,#eef9f8)}
+.ef-heading::-webkit-details-marker {display:none}
+.ef-heading:is(:hover,:focus-visible),.ef-line:is(:hover,:focus-visible) {background:#e4f0ff; outline-offset:-3px}
+.ef-heading .ef-type {width:38px; height:42px; padding:8px; border-radius:10px; color:white; background:#2459ae}
+.ef-name {display:grid; gap:4px; min-width:0; flex:1}
+.ef-name strong {display:block; text-overflow:ellipsis; white-space:nowrap; overflow:hidden; font-size:14px; font-weight:700}
+.ef-name small,.ef-meta,.ef-basis {font-size:12px; color:#526d86; line-height:1.5; overflow-wrap:anywhere}
+.ef-meta,.ef-alerts summary {display:flex; gap:6px; flex-wrap:wrap; align-items:center}
+.ef-meta .ic {width:14px; height:14px; color:#3371bf}
+.ef-heading .ef-total {display:grid; text-align:right; font-variant-numeric:tabular-nums; color:#0a615f; font-size:17px}
+.ef-total small {font-size:11px; color:#516979}
+.ef-arrow {transition:transform .16s ease; color:#557199}
+.ef-file[open] .ef-arrow,.ef-heading[aria-expanded=true] .ef-arrow {transform:rotate(90deg)}
+.ef-line {border-top:1px solid #e4ebf0; background:white; font-size:13px}
+.ef-line:disabled {opacity:.65; cursor:default}
+.ef-alerts summary,.ef-raw summary {cursor:pointer; color:#4b657e; font-size:13px; margin:12px 0 4px}
+.ef-facts {padding:14px; background:#f6f9ff}
+.ef-facts .ef-meta strong {color:#1b3a60; font-size:16px; margin-right:8px}
+.ef-basis {margin-top:7px}
+.ef-bar {display:flex; height:8px; gap:2px; border-radius:8px; overflow:hidden; margin:14px 0 10px}
+.ef-components {display:grid; gap:6px; font-size:13px}
+.ef-components div {display:grid; grid-template-columns:10px 1fr auto; align-items:center; gap:8px}
+.ef-components i {width:9px; height:9px; border-radius:50%}
+.ef-salary {background:#285ad4}
+.ef-fee {background:#cf8214}
+.ef-tax {background:#12968b}
+.ef-overtime {background:#7e53ce}
+.ef-bonus {background:#cd5384}
+@media(max-width:700px){
+  .ef-guide {grid-template-columns:1fr 1fr;gap:8px}
+  .ef-example {font-size:11px;gap:1px;text-align:center}
+  .ef-heading,.ef-line {padding:12px 9px;gap:6px}
+  .ef-heading .ef-type {width:26px;height:32px;padding:4px;border-radius:6px}
+  .ef-heading .ef-total {font-size:14px}
+  .ef-name strong {white-space:normal;overflow-wrap:anywhere;font-size:13px}
+  .ef-meta,.ef-name small {font-size:11px;gap:4px}
+  .ef-line {flex-wrap:wrap}
+  .ef-line .ef-name {min-width:95px}
+}
