@@ -3,14 +3,14 @@
 import {
   accountSelect, bytes, chip, clear, currentQuarter, errorText, field, h, icon, isCoreAccount, money, noticeParts, sharedAccount,
   quarterLabel, select, statusChip, tip, toast, branchCorrespondents,
-} from "../ui.js?v=345be06";
-import { fileGroups, fileHeading } from "../evidencefile.js?v=345be06";
-import { aiGateMark } from "../aigate.js?v=345be06";
-import { api } from "../api.js?v=345be06";
-import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=345be06";
-import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=345be06";
-import { limitsCard } from "./limits.js?v=345be06";
-import { pageHeader } from "./shell.js?v=345be06";
+} from "../ui.js?v=68af87c";
+import { fileGroups, fileHeading } from "../evidencefile.js?v=68af87c";
+import { aiGateMark } from "../aigate.js?v=68af87c";
+import { api } from "../api.js?v=68af87c";
+import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=68af87c";
+import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=68af87c";
+import { limitsCard } from "./limits.js?v=68af87c";
+import { pageHeader } from "./shell.js?v=68af87c";
 
 const MAX_FILES = 50;
 const MAX_BYTES = 20 * 1024 * 1024;

@@ -1,25 +1,25 @@
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=345be06";
-import { pdfPreview } from "../pdfviewer.js?v=345be06";
-import { validBox, markPhoto } from "../amountmark.js?v=345be06";
+import { api } from "../api.js?v=68af87c";
+import { pdfPreview } from "../pdfviewer.js?v=68af87c";
+import { validBox, markPhoto } from "../amountmark.js?v=68af87c";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=345be06";
+} from "../ui.js?v=68af87c";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=345be06";
-import { aiGatePanel } from "../aigate.js?v=345be06";
-import { branchFlag } from "../branchicons.js?v=345be06";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=345be06";
-import { createPager } from "../pager.js?v=345be06";
-import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=345be06";
-import { sharedEntry } from "../ui.js?v=345be06";
-import { compactFlow, flowDiagram } from "../flow.js?v=345be06";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=345be06";
-import { refreshInboxBadge } from "./inbox.js?v=345be06";
-import { pageHeader } from "./shell.js?v=345be06";
+  savedDateRange, unitName } from "../period.js?v=68af87c";
+import { aiGatePanel } from "../aigate.js?v=68af87c";
+import { branchFlag } from "../branchicons.js?v=68af87c";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=68af87c";
+import { createPager } from "../pager.js?v=68af87c";
+import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=68af87c";
+import { sharedEntry } from "../ui.js?v=68af87c";
+import { compactFlow, flowDiagram } from "../flow.js?v=68af87c";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=68af87c";
+import { refreshInboxBadge } from "./inbox.js?v=68af87c";
+import { pageHeader } from "./shell.js?v=68af87c";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_GROUPS = { writing: WRITING_STATUSES, review: IN_REVIEW };
@@ -27,7 +27,7 @@ const STATUS_OPTIONS = [["", "전체 상태"], ["writing", "작성중"], ["revie
   ...Object.keys(STATUS).filter((key) => key !== "deleted").map((key) => [key, STATUS[key].label])];
 const REVIEW_ACCOUNTS = Symbol("결재 대상 전체");
 const NON_REVIEW_ACCOUNTS = Symbol(NON_REVIEW_ACCOUNT_LABEL);
-const ACCOUNT_PRESETS = [["", "전체 계정"], [REVIEW_ACCOUNTS, REVIEW_ACCOUNTS.description],
+const ACCOUNT_PRESETS = [[REVIEW_ACCOUNTS, REVIEW_ACCOUNTS.description],
   ...ACCOUNTS.map(name => [name, name]), [NON_REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL]];
 function matchesAccount(filter, account) {
   const name = account?.trim();
@@ -43,7 +43,7 @@ let filterOwner;
 
 export function renderEntries(el, { me, params, query }) {
   const isStaff = me.role === "staff";
-  const defaultAccount = isStaff ? "" : REVIEW_ACCOUNTS;
+  const defaultAccount = REVIEW_ACCOUNTS;
   const owner = JSON.stringify([me.uid, me.role, me.branchId]);
   if (filterOwner !== owner) {
     filterOwner = owner;
@@ -69,13 +69,12 @@ export function renderEntries(el, { me, params, query }) {
     state.status = "returned";
   }
   const quarter = periodControls(state.period, (p) => { state.period = p; pager.reset(); load(); });
-  const account = accountSelect(typeof state.account === "string" ? state.account : "", { class: "input input-sm", "aria-label": "계정 필터" }, { blank: ACCOUNT_PRESETS[0][1], branch: me.branchId });
+  const account = accountSelect(typeof state.account === "string" ? state.account : "", { class: "input input-sm", "aria-label": "계정 필터" }, { branch: me.branchId });
   // 필터의 묶음 선택지는 실제 계정 이름과 구분한다.
   const groups = new Map([REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS].map(key =>
     [key, h("option", { value: "", selected: state.account === key }, key.description)]));
   const [reviewOptions, expenseOptions] = account.querySelectorAll("optgroup");
   reviewOptions.prepend(groups.get(REVIEW_ACCOUNTS));
-  reviewOptions.before(h("hr"));
   reviewOptions.after(h("hr"));
   if (expenseOptions) expenseOptions.prepend(groups.get(NON_REVIEW_ACCOUNTS));
   else account.append(groups.get(NON_REVIEW_ACCOUNTS));
@@ -98,15 +97,14 @@ export function renderEntries(el, { me, params, query }) {
     const count = h("span", { class: "account-preset-count", "aria-hidden": "true" });
     const button = h("button", {
       class: "btn btn-ghost btn-sm", type: "button", "aria-pressed": String(state.account === value),
-      onclick: () => applyAccount(state.account === value ? "" : value),
+      onclick: () => applyAccount(value),
     }, label, count);
     return { value, label, count, button };
   });
   const presetGroup = (label, buttons) => h("div", { class: "account-preset-group", role: "group", "aria-label": label },
     buttons.map(({button}) => button));
   const accountPresets = h("div", { class: "entry-account-presets", role: "group", "aria-label": "계정 빠른 필터" },
-    presetGroup("전체 계정", accountButtons.slice(0, 1)),
-    presetGroup("결재 대상", accountButtons.slice(1, -1)),
+    presetGroup("결재 대상", accountButtons.slice(0, -1)),
     presetGroup(NON_REVIEW_ACCOUNT_LABEL, accountButtons.slice(-1)));
   const statusSelection = h("span", { class: "entry-preset-selection" });
   const accountSelection = h("span", { class: "entry-preset-selection" });
