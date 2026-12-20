@@ -1,25 +1,25 @@
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=547f0d3";
-import { pdfPreview } from "../pdfviewer.js?v=547f0d3";
-import { validBox, markPhoto } from "../amountmark.js?v=547f0d3";
+import { api } from "../api.js?v=345be06";
+import { pdfPreview } from "../pdfviewer.js?v=345be06";
+import { validBox, markPhoto } from "../amountmark.js?v=345be06";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=547f0d3";
+} from "../ui.js?v=345be06";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=547f0d3";
-import { aiGatePanel } from "../aigate.js?v=547f0d3";
-import { branchFlag } from "../branchicons.js?v=547f0d3";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=547f0d3";
-import { createPager } from "../pager.js?v=547f0d3";
-import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=547f0d3";
-import { sharedEntry } from "../ui.js?v=547f0d3";
-import { compactFlow, flowDiagram } from "../flow.js?v=547f0d3";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=547f0d3";
-import { refreshInboxBadge } from "./inbox.js?v=547f0d3";
-import { pageHeader } from "./shell.js?v=547f0d3";
+  savedDateRange, unitName } from "../period.js?v=345be06";
+import { aiGatePanel } from "../aigate.js?v=345be06";
+import { branchFlag } from "../branchicons.js?v=345be06";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=345be06";
+import { createPager } from "../pager.js?v=345be06";
+import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=345be06";
+import { sharedEntry } from "../ui.js?v=345be06";
+import { compactFlow, flowDiagram } from "../flow.js?v=345be06";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=345be06";
+import { refreshInboxBadge } from "./inbox.js?v=345be06";
+import { pageHeader } from "./shell.js?v=345be06";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_GROUPS = { writing: WRITING_STATUSES, review: IN_REVIEW };
@@ -185,7 +185,7 @@ export function renderEntries(el, { me, params, query }) {
     return rows.filter(
       (e) =>
         matchesPerson(e, {branch: state.branch, person: state.person}) &&
-        (!q || [e.merchant, e.merchantKo, e.orderNumber, e.memo, e.purpose, e.settlementEvidence?.payee, e.sources?.[0]?.fileName].some((v) => v && String(v).toLowerCase().includes(q))),
+        (!q || [e.merchant, e.merchantKo, e.orderNumber, e.memo, e.purpose, e.settlementEvidence?.payee, ...(e.settlementEvidence?.beneficiaries || []), e.sources?.[0]?.fileName].some((v) => v && String(v).toLowerCase().includes(q))),
     );
   }
 
@@ -363,7 +363,7 @@ export function renderEntries(el, { me, params, query }) {
               h(
                 "td",
                 { class: "cell-merchant" },
-                h("div", { class: "cell-main", title: e.merchantKo || e.merchant || null }, e.settlementEvidence?.payee || e.merchantKo || e.merchant || "—", notes ? h("span", { class: "dot-note", title: `알림 ${notes}건` }) : null),
+                h("div", { class: "cell-main", title: e.settlementEvidence?.beneficiaries?.join(", ") || e.merchantKo || e.merchant || null }, benefitLabel(e) || e.settlementEvidence?.payee || e.merchantKo || e.merchant || "—", notes ? h("span", { class: "dot-note", title: `알림 ${notes}건` }) : null),
                 merchantMeta ? h("div", { class: "cell-sub", title: merchantMeta }, merchantMeta) : null,
               ),
               h("td", {}, e.account ? h("span", { class: "clip clip-account", title: e.account }, e.account) : h("span", { class: "text-warn" }, "계정 미분류")),
@@ -387,6 +387,7 @@ export function renderEntries(el, { me, params, query }) {
           if (e.group) return heading(e.group, true, e.end);
           const showStatus = members.get(e)?.group.kind !== "expense";
           const card = mobileReceiptCard(e, {
+          title: benefitLabel(e),
           showStatus,
           selection: canWrite && EDITABLE_STATUS.has(e.status) ? selectOne(e) : null,
           open: () => open(e.id, members.get(e)?.group), branch: showPerson ? personText(e.branchId, sharedEntry(e) ? "shared" : e.correspondentId) : null,
@@ -632,7 +633,7 @@ export function openDrawer(id, me, onChanged, source = "local", group = null) {
         jump.selectedIndex = index;
         move(to);
       }}, group.rows.map((row,i) => h("option", {selected:i === index},
-        [`${i+1} / ${group.rows.length}`, row.txnDate, row.settlementEvidence?.payee || row.merchantKo || row.merchant,
+        [`${i+1} / ${group.rows.length}`, row.txnDate, benefitLabel(row) || row.settlementEvidence?.payee || row.merchantKo || row.merchant,
           money(row.amount,row.currency)].filter(Boolean).join(" · "))));
     const step = (dir, title) => h("button", {type:"button", class:"icon-btn", title, "aria-label":title,
       disabled:!group.rows[index+dir], onclick:() => move(index+dir)}, icon("chevron"));
@@ -662,10 +663,19 @@ export function openDrawer(id, me, onChanged, source = "local", group = null) {
     .get(`/entries/${encodeURIComponent(id)}${cloud ? "?source=cloud" : ""}`)
     .then((e) => {
       if (!back.isConnected) return;
-      clear(titleEl).append(h("span", { class: "drawer-merchant" }, e.merchantKo || e.merchant || "증빙 상세"), statusChip(e.status));
+      clear(titleEl).append(h("span", { class: "drawer-merchant" }, benefitLabel(e) || e.merchantKo || e.merchant || "증빙 상세"), statusChip(e.status));
       const meta = [cloud ? "운영 클라우드 · 조회" : null, personText(e.branchId, sharedEntry(e) ? "shared" : e.correspondentId), e.account, quarterLabel(periodOfEntry(e)), e.orderNumber ? `주문 #${e.orderNumber}` : null].filter(Boolean).join(" · ");
       clear(subEl).append(meta, h("span", { class: "drawer-id" }, `${meta ? " · " : ""}ID ${e.id}`));
       const form = detailForm(e, me, cloud);
+      if (benefitAccounts.has(e.account)) {
+        const canEdit = !cloud && me.role === "imc" && (EDITABLE_STATUS.has(e.status) || e.status === "filed");
+        form.node.querySelector(".detail-amount").after(beneficiaryPanel(e, canEdit, async saved => {
+          await close(true);
+          onChanged();
+          const updated = group && {...group, rows:group.rows.map(row => row.id === id ? saved : row)};
+          openDrawer(id, me, onChanged, source, updated);
+        }));
+      }
       if (!cloud && me.role === "imc" && (EDITABLE_STATUS.has(e.status) || ["submitted", "filed"].includes(e.status))
           && !e.splitFrom && !e.splitChildren?.length) {
         form.node.querySelector(".detail-amount").append(amountCorrection(e, async amount => {
@@ -910,6 +920,38 @@ function openReceiptPhoto(viewer, url, filename, location, amount) {
   dialog.showModal();
   changeZoom(0);
   observer.observe(viewport);
+}
+
+const benefitAccounts = new Set(["현지채용인 의료비지원", "현지채용인 교통비지원", "의료비", "건강보험료", "체재비",
+  "출장비", "본국휴가항공권", "사택임차료", "사택 임차료", "사택관리비", "사택 유틸비", "통신비(사택)"]);
+
+function benefitLabel(e) {
+  const names = e.settlementEvidence?.beneficiaries || [];
+  return names.length > 1 ? `${names[0]} 외 ${names.length - 1}명` : names[0];
+}
+
+function beneficiaryPanel(e, canEdit, refresh) {
+  const expectedNames = e.settlementEvidence?.beneficiaries || [];
+  const edit = h("button", {type:"button", class:"btn btn-sm", onclick: async () => {
+    const value = await promptDialog({title:"수혜자 정정", label:"한 줄에 한 명씩 원본 표기대로 입력하세요",
+      message:e.account, value:expectedNames.join("\n"), required:false, confirm:"저장"});
+    if (value === null) return;
+    const names = [...new Set(value.split(/\r?\n/).map(v => v.trim()).filter(Boolean))];
+    if (JSON.stringify(names) === JSON.stringify(expectedNames)) return;
+    edit.disabled = true;
+    try {
+      const saved = await api.post("/entries/" + e.id + "/correct-beneficiaries",
+        {expectedNames, names, expectedAccount:e.account, expectedStatus:e.status});
+      toast("수혜자를 정정했습니다", "ok");
+      await refresh(saved);
+    } catch (error) {
+      toast(errorText(error), "bad");
+      edit.disabled = false;
+    }
+  }}, icon("edit"), "수혜자 정정");
+  return h("section", {class:"benefit-panel"}, icon("user"), h("strong", {}, "수혜자"),
+    h("div", {}, expectedNames.length ? expectedNames.map(name => h("span", {}, name)) : "확인 필요"),
+    canEdit ? edit : null);
 }
 
 function amountCorrection(e, refresh) {

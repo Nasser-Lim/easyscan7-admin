@@ -1,10 +1,10 @@
 // 본사 홈 — 시범 지국의 증빙 및 한도 현황.
-import { api } from "../api.js?v=547f0d3";
-import { branchFlag, branchIcon } from "../branchicons.js?v=547f0d3";
-import { compact, gauge, limitBar, toneOfPct } from "../charts.js?v=547f0d3";
-import { getPeriod, isDateRange, periodCaption, periodControls, savedDateRange } from "../period.js?v=547f0d3";
-import { ACCOUNTS, BRANCH, branchCorrespondents, clear, errorText, h, icon, money, spinner } from "../ui.js?v=547f0d3";
-import { pageHeader } from "./shell.js?v=547f0d3";
+import { api } from "../api.js?v=345be06";
+import { branchFlag, branchIcon } from "../branchicons.js?v=345be06";
+import { compact, gauge, limitBar, toneOfPct } from "../charts.js?v=345be06";
+import { getPeriod, isDateRange, periodCaption, periodControls, savedDateRange } from "../period.js?v=345be06";
+import { ACCOUNTS, BRANCH, branchCorrespondents, clear, errorText, h, icon, money, spinner } from "../ui.js?v=345be06";
+import { pageHeader } from "./shell.js?v=345be06";
 
 export const LIVE_BRANCHES = Object.keys(BRANCH);
 

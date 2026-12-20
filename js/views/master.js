@@ -1,8 +1,8 @@
-import { api, passwordSetupUrl } from "../api.js?v=547f0d3";
-import { branchFlag } from "../branchicons.js?v=547f0d3";
-import { estimateTokenCost, GEMINI_PRICING_URL } from "../usage-cost.js?v=547f0d3";
-import { BRANCH, CORRESPONDENTS, ROLE, branchCorrespondents, correspondentName, chip, clear, confirmDialog, dateTime, empty, errorText, field, h, icon, select, spinner, toast } from "../ui.js?v=547f0d3";
-import { pageHeader } from "./shell.js?v=547f0d3";
+import { api, passwordSetupUrl } from "../api.js?v=345be06";
+import { branchFlag } from "../branchicons.js?v=345be06";
+import { estimateTokenCost, GEMINI_PRICING_URL } from "../usage-cost.js?v=345be06";
+import { BRANCH, CORRESPONDENTS, ROLE, branchCorrespondents, correspondentName, chip, clear, confirmDialog, dateTime, empty, errorText, field, h, icon, select, spinner, toast } from "../ui.js?v=345be06";
+import { pageHeader } from "./shell.js?v=345be06";
 
 const kindLabel = { recognition: "증빙 판독", policy: "적격 판정", policy_test: "정책 테스트" };
 const kindIcon = { recognition: "receipt", policy: "shield", policy_test: "search" };

@@ -1,5 +1,5 @@
 // 저장·선택·결재 단위는 개별 거래다. 파일 표시는 필터가 끝난 거래로만 만든다.
-import { chip, h, icon, isCoreAccount, money, statusChip } from "./ui.js?v=547f0d3";
+import { chip, h, icon, isCoreAccount, money, statusChip } from "./ui.js?v=345be06";
 
 export function fileGroups(entries, scope = entries) {
   return groupRows(entries, scope, null);
@@ -54,6 +54,7 @@ export function fileHeading(group, {partial = false, filtered = false, bundle = 
   const review = current.filter(e => e.status === "flagged").length;
   const accounts = [...new Set(current.map(e => e.account).filter(Boolean))];
   const people = new Set(current.flatMap(e => (e.settlementEvidence?.payroll_components || []).map(p => p.payee || e.settlementEvidence.payee)).filter(Boolean));
+  current.forEach(e => e.settlementEvidence?.beneficiaries?.forEach(name => people.add(name)));
   const states = new Set(current.map(e => e.status));
   return [
     bundle ? h("span", {class:"bundle-tag"}, location ? [icon(expenseIcon(name)), "실비"] : [icon("layers"), "파일"],
@@ -104,7 +105,7 @@ export function expenseFacts(entry) {
       fact(party, primary || "확인 필요"), fact(pending ? "거래일" : date, entry.txnDate || "확인 필요"),
       fact(period, meta.service_period), fact("사용처", {office:"사무실",housing:"사택"}[meta.site]),
       fact("거래 번호", entry.orderNumber),
-      fact("발행처", entry.merchant && entry.merchant !== primary ? entry.merchant : null)),
+      fact("발행처", entry.merchant && entry.merchant !== primary && !meta.beneficiaries?.includes(primary) ? entry.merchant : null)),
     meta.basis ? h("div", {class:"ef-basis"}, icon("receipt"), meta.basis) : null,
     meta.payroll_replaced ? chip("대체 명세서 · 지급 확인", "warn") : null,
     parts.length ? [

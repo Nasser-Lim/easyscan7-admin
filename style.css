@@ -1860,6 +1860,10 @@ select.input { padding-right: 28px; }
 .ef-line:disabled {opacity:.65; cursor:default}
 .ef-alerts summary,.ef-raw summary {cursor:pointer; color:#4b657e; font-size:13px; margin:12px 0 4px}
 .ef-facts {padding:14px; background:#f6f9ff}
+.benefit-panel {display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#edf8f5;color:#0c625a;padding:12px;border-radius:12px;margin:10px 0}
+.benefit-panel div {display:flex;gap:6px;flex-wrap:wrap;flex:1 1 150px;min-width:0}
+.benefit-panel span {background:white;border:1px solid #c1e3dd;padding:4px 8px;border-radius:8px;font-weight:700;overflow-wrap:anywhere}
+.benefit-panel button {margin-left:auto}
 .ef-facts .ef-meta strong {color:#1b3a60; font-size:16px; margin-right:8px}
 .ef-basis {margin-top:7px}
 .ef-bar {display:flex; height:8px; gap:2px; border-radius:8px; overflow:hidden; margin:14px 0 10px}

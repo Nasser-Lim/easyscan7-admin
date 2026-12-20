@@ -323,11 +323,11 @@ export function statusChip(status) {
   return h("span", { class: `chip ${s.cls}${symbol ? " chip-with-icon" : ""}` }, symbol ? icon(symbol) : null, s.label);
 }
 
-export function mobileReceiptCard(entry, { open, selection, branch, statusDetail, below, showStatus = true }) {
+export function mobileReceiptCard(entry, { open, selection, branch, statusDetail, below, showStatus = true, title }) {
   const details = [branch, dateText(entry.txnDate), entry.account].filter(Boolean).join(" · ");
   return h("li", { class: `receipt-card${entry.amountEdit ? " amount-edited" : ""}` }, selection,
     h("button", { class: "receipt-card-open", type: "button", onclick: open },
-      h("span", { class: "receipt-card-top" }, h("b", {}, entry.merchantKo || entry.merchant || "증빙 상세"),
+      h("span", { class: "receipt-card-top" }, h("b", {}, title || entry.merchantKo || entry.merchant || "증빙 상세"),
         h("strong", { class: "mono" }, money(entry.amount, entry.currency))),
       amountEditNote(entry),
       h("span", { class: "receipt-card-meta" }, details),
