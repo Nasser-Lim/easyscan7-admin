@@ -1,25 +1,25 @@
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=b50c4f4";
-import { pdfPreview } from "../pdfviewer.js?v=b50c4f4";
-import { validBox, markPhoto } from "../amountmark.js?v=b50c4f4";
+import { api } from "../api.js?v=547f0d3";
+import { pdfPreview } from "../pdfviewer.js?v=547f0d3";
+import { validBox, markPhoto } from "../amountmark.js?v=547f0d3";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=b50c4f4";
+} from "../ui.js?v=547f0d3";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=b50c4f4";
-import { aiGatePanel } from "../aigate.js?v=b50c4f4";
-import { branchFlag } from "../branchicons.js?v=b50c4f4";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=b50c4f4";
-import { createPager } from "../pager.js?v=b50c4f4";
-import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=b50c4f4";
-import { sharedEntry } from "../ui.js?v=b50c4f4";
-import { compactFlow, flowDiagram } from "../flow.js?v=b50c4f4";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=b50c4f4";
-import { refreshInboxBadge } from "./inbox.js?v=b50c4f4";
-import { pageHeader } from "./shell.js?v=b50c4f4";
+  savedDateRange, unitName } from "../period.js?v=547f0d3";
+import { aiGatePanel } from "../aigate.js?v=547f0d3";
+import { branchFlag } from "../branchicons.js?v=547f0d3";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=547f0d3";
+import { createPager } from "../pager.js?v=547f0d3";
+import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=547f0d3";
+import { sharedEntry } from "../ui.js?v=547f0d3";
+import { compactFlow, flowDiagram } from "../flow.js?v=547f0d3";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=547f0d3";
+import { refreshInboxBadge } from "./inbox.js?v=547f0d3";
+import { pageHeader } from "./shell.js?v=547f0d3";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_GROUPS = { writing: WRITING_STATUSES, review: IN_REVIEW };
@@ -110,8 +110,9 @@ export function renderEntries(el, { me, params, query }) {
     presetGroup(NON_REVIEW_ACCOUNT_LABEL, accountButtons.slice(-1)));
   const statusSelection = h("span", { class: "entry-preset-selection" });
   const accountSelection = h("span", { class: "entry-preset-selection" });
-  const presets = h("div", { class: "entry-presets" },
-    h("div", { class: "entry-preset-section" }, mobileDisclosure(["상태별", statusSelection], kpiBar, "entry-status-presets", { expanded: true }), kpiBar),
+  const statusSection = h("div", { class: "entry-preset-section" },
+    mobileDisclosure(["상태별", statusSelection], kpiBar, "entry-status-presets", { expanded: true }), kpiBar);
+  const presets = h("div", { class: "entry-presets" }, statusSection,
     h("div", { class: "entry-preset-section" }, mobileDisclosure(["계정별", accountSelection], accountPresets, "entry-account-presets"), accountPresets));
   const fxBar = fxStrip();
   let fx = null;
@@ -128,6 +129,7 @@ export function renderEntries(el, { me, params, query }) {
   status.addEventListener("change", () => ((state.status = status.value), pager.reset(), paint()));
   search.addEventListener("input", () => ((state.q = search.value), pager.reset(), paint()));
   const filters = h("div", { class: "toolbar-filters" }, ...people.nodes, quarter, account, status);
+  syncStatusVisibility();
 
   el.append(
     pageHeader({
@@ -164,26 +166,32 @@ export function renderEntries(el, { me, params, query }) {
       if (revision !== loadRevision) return;
       rows = loadedRows;
       fx = loadedFx;
-      for (const { value, label, count, button } of accountButtons) {
-        count.textContent = rows.filter((entry) => matchesAccount(value, entry.account)).length.toLocaleString("ko-KR");
-        button.setAttribute("aria-label", `${label} ${count.textContent}건`);
-      }
       paint();
     } catch (e) {
       if (revision === loadRevision) clear(tableWrap).append(h("p", { class: "card-error" }, errorText(e)));
     }
   }
 
-  function visible() {
+  function syncStatusVisibility() {
+    const value = state.account;
+    const expenseOnly = value === NON_REVIEW_ACCOUNTS ||
+      (typeof value === "string" && matchesAccount(NON_REVIEW_ACCOUNTS, value));
+    statusSection.hidden = status.hidden = expenseOnly;
+    if (expenseOnly) state.status = status.value = "";
+  }
+
+  function matchingRows() {
     const q = state.q.trim().toLowerCase();
-    const statusGroup = STATUS_GROUPS[state.status];
-    const out = rows.filter(
+    return rows.filter(
       (e) =>
         matchesPerson(e, {branch: state.branch, person: state.person}) &&
-        matchesAccount(state.account, e.account) &&
-        (!state.status || (statusGroup ? statusGroup.has(e.status) : e.status === state.status)) &&
         (!q || [e.merchant, e.merchantKo, e.orderNumber, e.memo, e.purpose, e.settlementEvidence?.payee, e.sources?.[0]?.fileName].some((v) => v && String(v).toLowerCase().includes(q))),
     );
+  }
+
+  function visible(accountRows) {
+    const statusGroup = STATUS_GROUPS[state.status];
+    const out = accountRows.filter(e => !state.status || (statusGroup ? statusGroup.has(e.status) : e.status === state.status));
     const k = state.sort;
     return out.sort((a, b) => {
       const x = a[k] ?? "";
@@ -193,17 +201,25 @@ export function renderEntries(el, { me, params, query }) {
   }
 
   function paint() {
+    // 각 단계의 집계에는 해당 필터를 적용하기 전의 목록을 사용한다.
+    const matches = matchingRows();
+    for (const { value, label, count, button } of accountButtons) {
+      count.textContent = matches.filter(e => matchesAccount(value, e.account)).length.toLocaleString("ko-KR");
+      button.setAttribute("aria-label", `${label} ${count.textContent}건`);
+    }
+    const accountRows = matches.filter(e => matchesAccount(state.account, e.account));
     statusSelection.textContent = state.status ? STATUS_OPTIONS.find(([key]) => key === state.status)?.[1] || "" : "";
     accountSelection.textContent = state.account ? accountButtons.find(({ value }) => value === state.account)?.label || state.account : "";
     // 합계는 지국 통화로 환산(현재 환율). 지국 담당자=자기 지국 통화, 본사: 한 지국을 고르면 그 지국 통화, 전체 지국이면 원화
     const cur = displayCurrency();
-    const by = (set) => rows.filter((e) => set.has(e.status));
+    const by = (set) => accountRows.filter((e) => set.has(e.status));
     const conv = (arr, f = "amount") => sumIn(arr, f, fx, cur);
     const sum = (arr, f = "amount") => conv(arr, f).total;
-    const skipped = conv(rows).skipped;
+    const total = conv(accountRows);
+    const skipped = total.skipped;
     const scope = isStaff ? [me.branchId] : state.branch === "all" ? Object.keys(fx?.branchCurrency || {}) : [state.branch];
     // 환율 띠: 보고 있는 지국의 통화(뉴욕=원/달러, 베이징=원/위안…) + 증빙에 실제로 나온 다른 통화
-    const shown = [...scope.map((b) => fx?.branchCurrency?.[b]), cur, ...rows.map((e) => e.currency)];
+    const shown = [...scope.map((b) => fx?.branchCurrency?.[b]), cur, ...accountRows.map((e) => e.currency)];
     fxBar.paint(
       fx,
       shown,
@@ -211,16 +227,20 @@ export function renderEntries(el, { me, params, query }) {
     );
     const writing = by(STATUS_GROUPS.writing);
     const returned = by(new Set(["returned"]));
-    clear(kpiBar).append(
-      mini("전체", rows.length, money(sum(rows), cur), "receipt", "neutral", () => applyStatus(""), state.status === ""),
+    const reviewing = by(IN_REVIEW);
+    const approved = by(new Set(["approved"]));
+    const excess = sum(accountRows, "ineligibleAmount");
+    clear(kpiBar);
+    if (!statusSection.hidden) kpiBar.append(
+      mini("전체", accountRows.length, money(total.total, cur), "receipt", "neutral", () => applyStatus(""), state.status === ""),
       mini("작성중", writing.length, money(sum(writing), cur), "edit", "neutral", () => applyStatus("writing"), state.status === "writing"),
       mini("반려됨", returned.length, money(sum(returned), cur), "return", returned.length ? "bad" : "neutral", () => applyStatus("returned"), state.status === "returned"),
-      mini("결재 대기", by(IN_REVIEW).length, money(sum(by(IN_REVIEW)), cur), "clock", "info", () => applyStatus("review"), state.status === "review"),
-      mini("결재 완료", by(new Set(["approved"])).length, money(sum(by(new Set(["approved"]))), cur), "check", "ok", () => applyStatus("approved"), state.status === "approved"),
-      mini("비적격", money(sum(rows, "ineligibleAmount"), cur), "한도 초과분", "alert", sum(rows, "ineligibleAmount") > 0 ? "bad" : "neutral"),
+      mini("결재 대기", reviewing.length, money(sum(reviewing), cur), "clock", "info", () => applyStatus("review"), state.status === "review"),
+      mini("결재 완료", approved.length, money(sum(approved), cur), "check", "ok", () => applyStatus("approved"), state.status === "approved"),
+      mini("비적격", money(excess, cur), "한도 초과분", "alert", excess > 0 ? "bad" : "neutral"),
     );
 
-    const list = visible();
+    const list = visible(accountRows);
     for (const id of [...selected]) if (!list.some((e) => e.id === id && EDITABLE_STATUS.has(e.status))) selected.delete(id);
     paintBulk();
     clear(pagerBox);
@@ -443,6 +463,7 @@ export function renderEntries(el, { me, params, query }) {
 
   function applyAccount(value) {
     state.account = value;
+    syncStatusVisibility();
     if (groups.has(value)) groups.get(value).selected = true;
     else account.value = value;
     for (const preset of accountButtons) preset.button.setAttribute("aria-pressed", String(preset.value === value));
