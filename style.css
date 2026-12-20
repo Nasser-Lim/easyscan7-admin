@@ -1946,3 +1946,121 @@ body .detail-amount .amount-value {font-size:24px}
  .drawer .detail-amount {margin-bottom:10px}
  .pdf-full-dialog {width:100%;height:100dvh;border-radius:0;border:0}
 }
+
+/* 전체 증빙 — 단건, 파일 묶음과 그 안의 거래 */
+.entry-summary,.entry-summary span,.entry-single,.bundle-tag,.bundle-index,.bundle-end {
+  display:flex;align-items:center;gap:5px;font-size:13px;font-weight:700
+}
+.entry-summary {position:sticky;left:0;gap:16px;padding:10px 14px;color:#51677f;border-bottom:1px solid var(--line)}
+.entry-summary strong {color:#172e46;padding-right:14px;border-right:1px solid var(--line)}
+.entry-summary span:last-child {color:#1955aa}
+.entry-single,.bundle-index {display:inline-flex;vertical-align:middle;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.entry-single {color:#51677f}
+.entry-single .ic {width:15px;height:15px}
+:is(.ef-row,.ef-mobile) .ef-heading {border-left:4px solid #3268bf;background:#eef5ff;padding:12px;gap:12px}
+:is(.ef-row,.ef-mobile) .ef-heading:is(:hover,[aria-expanded=true]) {background:#dceaff}
+.bundle-tag {background:#214f99;color:white;border-radius:9px;padding:8px 10px;white-space:nowrap}
+.bundle-tag b {padding:2px 6px;border-radius:5px;background:#ffffff24}
+.bundle-action,.bundle-end {color:#164a94;font-weight:750;font-size:13px}
+.bundle-action {order:1;margin-left:6px}
+:is(.ef-row,.ef-mobile) .ef-arrow {order:2;color:#164a94;margin-left:-8px}
+:is(.ef-row,.ef-mobile) [aria-expanded=true] .ef-arrow,.bundle-end .ef-arrow {transform:rotate(-90deg)}
+.bundle-end {width:100%;border:none;border-bottom:2px solid #97b9ec;background:#e6f0ff;justify-content:center;cursor:pointer;min-height:40px}
+.bundle-end:hover {background:#d5e6ff}
+.bundle-member .entry-kind {position:relative}
+.bundle-member .entry-kind::before {content:"";position:absolute;inset:0 auto 0 20px;width:2px;background:#a7c7ef}
+.bundle-index {position:relative;color:#205099;gap:3px}
+.bundle-index b {display:grid;place-items:center;background:#2459ae;color:white;min-width:23px;height:23px;border-radius:12px;padding:0 4px}
+.table .bundle-label {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.table.table-entries .bundle-member .entry-kind {padding-left:10px}
+.table-entries .bundle-member:not(.selected,.amount-edited) td {background:#f3f8ff}
+.table-entries .bundle-member:not(.selected,.amount-edited):hover td {background:#e0edff}
+.table-entries .bundle-member td:first-child {border-left:4px solid #3268bf}
+.table-entries .bundle-member td:last-child {border-right:1px solid #abc9ed}
+.ef-mobile,.bundle-foot {min-width:0}
+.ef-mobile .ef-heading {display:grid;grid-template-columns:auto 1fr auto auto;gap:7px;padding:10px}
+.ef-mobile .bundle-tag {padding:5px 7px;font-size:12px}
+.ef-mobile .ef-name {grid-column:1/-1;grid-row:2}
+.ef-mobile .ef-total {grid-column:2/-1;grid-row:1;font-size:15px;overflow-wrap:anywhere}
+.ef-mobile .bundle-action {grid-row:3;grid-column:1/-2;justify-self:end}
+.ef-mobile .ef-arrow {grid-row:3;grid-column:4;margin:0}
+.ef-mobile:has([aria-expanded=true]) {border-radius:12px 12px 0 0}
+.receipt-card-meta :is(.entry-single,.bundle-index) {margin-right:7px}
+.receipt-card.bundle-member,.bundle-foot {margin-top:-7px;border-radius:0;box-shadow:none;border-left:4px solid #3268bf}
+.receipt-card.bundle-member:not(.amount-edited):not(:has(.check:checked)) {background:#f3f8ff}
+.bundle-foot {border-radius:0 0 12px 12px;overflow:hidden}
+
+/* 실비는 원본 파일과 관계없이 지국·정산 기간·계정 단위로 표시 */
+.entry-summary {flex-wrap:wrap;row-gap:6px}
+.entry-summary .file-count {color:#1955aa}
+.entry-summary span.expense-count {color:#086a62}
+.expense-group {--expense:#09756b;--wash:#ecf8f6;--tint:#d8f1ec}
+.expense-heading {display:flex;align-items:center;background:var(--wash);border-left:4px solid var(--expense)}
+.expense-heading:has([aria-expanded=true]),.expense-heading:hover {background:var(--tint)}
+.expense-group .expense-heading .ef-heading {flex:1;min-width:0;background:none;border:0}
+.expense-group .bundle-tag,.expense-group .bundle-index b {background:var(--expense)}
+.expense-group :is(.bundle-index,.bundle-action,.ef-arrow,.bundle-end) {color:#07675e}
+.expense-heading .ef-meta {color:#355d5a}
+.expense-view {display:flex;gap:6px;align-items:center;justify-content:center;white-space:nowrap;background:white;color:#07675e;border:1px solid #9bcfc4;border-radius:9px;margin:0 12px 0 4px;min-height:38px;padding:0 12px;font:inherit;font-size:13px;font-weight:720;cursor:pointer}
+.expense-view:hover {background:#07675e;color:white}
+.expense-group .bundle-end {background:var(--tint);border-color:#7fcabc}
+.expense-group .bundle-end:hover {background:#c2e9e3}
+.expense-group .entry-kind::before {background:#85cdc1}
+.table-entries .bundle-member.expense-group td:first-child,.bundle-foot.expense-group,.receipt-card.bundle-member.expense-group {border-left-color:var(--expense)}
+.table-entries .bundle-member.expense-group td:last-child {border-right-color:#93cfc5}
+.table-entries .bundle-member.expense-group:not(.selected,.amount-edited) td,
+.receipt-card.bundle-member.expense-group:not(.amount-edited):not(:has(.check:checked)) {background:#f5fcfa}
+.table-entries .bundle-member.expense-group:not(.selected,.amount-edited):hover td {background:var(--tint)}
+.bundle-nav {display:flex;flex:none;align-items:center;justify-content:center;gap:6px;padding:4px 12px;background:var(--wash,#eef5ff);color:var(--expense,#1955aa)}
+.bundle-nav .input {width:min(100%,480px);min-width:0;text-overflow:ellipsis}
+.bundle-nav .icon-btn {flex:none;width:38px;height:38px;color:inherit}
+.bundle-nav .icon-btn:disabled {opacity:.3;cursor:default}
+.bundle-nav .icon-btn:first-of-type .ic {transform:rotate(180deg)}
+.ef-mobile .expense-heading {position:relative}
+.ef-mobile .expense-view {position:absolute;bottom:6px;left:10px;min-height:36px;margin:0}
+.ef-mobile .expense-heading .bundle-action {line-height:32px}
+.ef-mobile .expense-heading .ef-total {min-width:0}
+@media(max-width:640px) {
+  .entry-summary {display:grid;grid-template-columns:1fr 1fr;gap:5px 8px}
+  .entry-summary strong {border:0;padding:0}
+  .bundle-nav {gap:2px;padding:3px 5px}
+  .bundle-nav>.ic {display:none}
+}
+/* 가로 스크롤 중에도 계정과 금액, 동작을 한 화면에 유지 */
+.entry-scroll {container-type:inline-size}
+.entry-scroll .ef-row>td>:is(.expense-heading,.ef-heading,.bundle-end) {
+  position:sticky;left:0;width:min(100%,calc(100cqi - 4px))
+}
+@container (max-width:650px) {
+  .ef-row .ef-heading {gap:8px;padding:10px 6px}
+  .ef-row .bundle-tag {padding:6px;font-size:12px}
+  .ef-row .ef-total {font-size:14px}
+  .ef-row .ef-name strong {white-space:normal;overflow-wrap:anywhere}
+  .ef-row .expense-view {padding:0 8px;margin-right:5px}
+  .ef-row .expense-view>.ic {display:none}
+}
+
+/* 같은 기준선으로 묶음 시작부터 끝까지 연결 */
+.entry-scroll .bundle-member,.entry-scroll .ef-row {--rail:#3268bf}
+.entry-scroll .expense-group {--rail:#09756b}
+.entry-scroll .table-entries .bundle-member td:first-child {border-left:0;box-shadow:inset 4px 0 var(--rail)}
+.entry-scroll .ef-row .bundle-end {box-shadow:inset 4px 0 var(--rail)}
+.entry-scroll .ef-row>td>:is(.expense-heading,.ef-heading,.bundle-end) {width:min(100%,100cqi)}
+.entry-scroll .ef-mobile {border-left:0}
+.entry-scroll .ef-mobile.bundle-open {border-bottom:0}
+.entry-scroll :is(tbody,.receipt-cards):has(.bundle-open) > :is(.ef-row,.ef-mobile,.row-link,.receipt-card):not(.bundle-open,.bundle-member,.selected,.amount-edited,:hover,:focus-within,:has(:checked)) {
+  opacity:.58;filter:saturate(.45)
+}
+.entry-scroll .bundle-open .bundle-tag {box-shadow:0 2px 7px #16394d25}
+.pdf-marked-page {display:none}
+.viewer-photo-preview {position:relative}
+.amount-outline {position:absolute;border:3px solid #e00021;box-shadow:0 0 0 1px white,inset 0 0 0 1px white;pointer-events:none}
+.viewer-photo-preview .amount-outline {border-width:2px}
+@media(min-width:761px) {
+  .viewer-stage:has(.pdf-preview.has-mark) {display:block}
+  .pdf-preview.has-mark {display:block;background:none;width:100%;border:0;padding:8px;cursor:zoom-in}
+  .pdf-preview.has-mark>:not(.pdf-marked-page),.pdf-preview.has-mark+.viewer-pdf {display:none}
+  .pdf-preview.has-mark .pdf-marked-page {display:block;width:100%;margin:auto;box-shadow:0 2px 8px #173d512b}
+  .viewer-stage[data-size=small] .pdf-marked-page {width:65%}
+  .viewer-stage[data-size=large] .pdf-marked-page {width:150%}
+}

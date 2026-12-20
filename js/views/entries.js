@@ -1,24 +1,25 @@
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=365e6f7";
-import { pdfPreview } from "../pdfviewer.js?v=365e6f7";
+import { api } from "../api.js?v=3bded3b";
+import { pdfPreview } from "../pdfviewer.js?v=3bded3b";
+import { validBox, markPhoto } from "../amountmark.js?v=3bded3b";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=365e6f7";
+} from "../ui.js?v=3bded3b";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=365e6f7";
-import { aiGatePanel } from "../aigate.js?v=365e6f7";
-import { branchFlag } from "../branchicons.js?v=365e6f7";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=365e6f7";
-import { createPager } from "../pager.js?v=365e6f7";
-import { fileGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=365e6f7";
-import { sharedEntry } from "../ui.js?v=365e6f7";
-import { compactFlow, flowDiagram } from "../flow.js?v=365e6f7";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=365e6f7";
-import { refreshInboxBadge } from "./inbox.js?v=365e6f7";
-import { pageHeader } from "./shell.js?v=365e6f7";
+  savedDateRange, unitName } from "../period.js?v=3bded3b";
+import { aiGatePanel } from "../aigate.js?v=3bded3b";
+import { branchFlag } from "../branchicons.js?v=3bded3b";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=3bded3b";
+import { createPager } from "../pager.js?v=3bded3b";
+import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=3bded3b";
+import { sharedEntry } from "../ui.js?v=3bded3b";
+import { compactFlow, flowDiagram } from "../flow.js?v=3bded3b";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=3bded3b";
+import { refreshInboxBadge } from "./inbox.js?v=3bded3b";
+import { pageHeader } from "./shell.js?v=3bded3b";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_GROUPS = { writing: WRITING_STATUSES, review: IN_REVIEW };
@@ -39,7 +40,7 @@ export function renderEntries(el, { me, params, query }) {
   const isStaff = me.role === "staff";
   const source = me.cloudData === true ? "cloud" : "local";
   const canWrite = isStaff && source === "local";
-  const open = (id) => openDrawer(id, me, onChanged, source);
+  const open = (id, group) => openDrawer(id, me, onChanged, source, group);
   let rows = [];
   let loadRevision = 0;
   const selected = new Set();
@@ -93,8 +94,8 @@ export function renderEntries(el, { me, params, query }) {
   const fxBar = fxStrip();
   let fx = null;
   const bulk = h("div", { class: "bulkbar" });
-  const tableWrap = h("div", { class: "table-wrap" }, h("div", { class: "card-loading" }, spinner()));
-  const pager = createPager("entries", () => paint());
+  const tableWrap = h("div", { class: "table-wrap entry-scroll" }, h("div", { class: "card-loading" }, spinner()));
+  const pager = createPager("entries", () => paint(), {unit:"행"});
   const pagerBox = h("div", {});
   const refreshBtn = h("button", { class: "btn btn-ghost", type: "button", onclick: () => load() }, icon("refresh"), h("span", {}, "새로고침"));
 
@@ -202,24 +203,46 @@ export function renderEntries(el, { me, params, query }) {
       clear(tableWrap).append(rows.length ? empty("조건에 맞는 증빙이 없습니다", "필터를 바꿔 보세요.") : empty(`${state.period ? periodCaption(state.period) : "등록된"} 증빙이 없습니다`));
       return;
     }
-    const groups = fileGroups(list);
-    const filtered = !!(state.q || state.period || state.account || state.status || state.person);
-    const pageRows = pager.slice(groups).flatMap(group => group.rows.length === 1 ? group.rows
-      : [{group}, ...(expanded.has(group.id) ? group.rows : [])]);
+    const groups = entryGroups(list, rows, periodOfEntry);
+    const isBundle = group => group.kind === "expense" || group.size > 1;
+    const members = new Map();
+    const pageRows = pager.slice(groups).flatMap(group => {
+      if (!isBundle(group)) return group.rows;
+      if (!expanded.has(group.id)) return [{group}];
+      group.rows.forEach((row, i) => members.set(row, {group, index:i+1}));
+      return [{group}, ...group.rows, {group, end:true}];
+    });
+    function marker(e) {
+      const item = members.get(e);
+      if (!item) return h("span", {class:"entry-single"}, icon("file"), "단건");
+      const {group,index} = item;
+      return h("span", {class:"bundle-index", title:group.name},
+        h("span", {class:"bundle-label"}, group.kind === "expense" ? "실비 " : "묶음 "), h("b", {}, index), " / ", group.rows.length);
+    }
     pagerBox.append(pager.node(groups.length));
     const selectable = canWrite ? pageRows.filter(e => !e.group && EDITABLE_STATUS.has(e.status)) : [];
-    function heading(group, mobile) {
-      const toggle = h("button", {type:"button", class:"ef-heading", "aria-expanded": String(expanded.has(group.id)),
+    function heading(group, mobile, end) {
+      const isOpen = expanded.has(group.id);
+      const expense = group.kind === "expense";
+      const location = expense ? [branchFlag(group.branch), BRANCH[group.branch] || group.branch || "지국 미지정",
+        "·", group.period ? quarterLabel(group.period) : "기간 미지정"] : null;
+      const filtered = group.rows.length < group.size || (!expense && !!state.period);
+      const toggle = h("button", {type:"button", class:end ? "bundle-end" : "ef-heading", "aria-expanded": String(isOpen),
         onclick: () => {
           if (expanded.has(group.id)) {
             expanded.delete(group.id);
             group.rows.forEach(row => selected.delete(row.id));
           } else expanded.add(group.id);
           paint();
-          [...tableWrap.querySelectorAll(".ef-heading")].find(el => el.dataset.key === group.id && el.offsetWidth)?.focus({preventScroll:true});
-        }, dataset:{key:group.id}}, fileHeading(group, {filtered}));
-      return mobile ? h("li", {class:"ef-mobile"}, toggle)
-        : h("tr", {class:"ef-row"}, h("td", {colspan:8 + Number(showPerson) + (canWrite ? 2 : 0)}, toggle));
+          [...tableWrap.querySelectorAll(".ef-heading")].find(el => el.dataset.key === group.id && el.offsetWidth)?.focus({preventScroll:!end});
+        }, dataset:{key:group.id}}, end ? [icon("layers"), `${group.rows.length}건 묶음 접기`, icon("chevron","ic ef-arrow")]
+          : [fileHeading(group, {filtered, bundle:true, location}), h("span", {class:"bundle-action"}, isOpen ? "접기" : "펼치기")]);
+      const content = expense && !end ? h("div", {class:"expense-heading"}, toggle,
+        h("button", {type:"button", class:"expense-view", "aria-label":group.name + " 상세 보기",
+          onclick:() => open(group.rows[0].id, group)}, icon("receipt"), "상세 보기")) : toggle;
+      const tone = (expense ? " expense-group" : "") + (isOpen ? " bundle-open" : "");
+      return mobile ? h("li", {class:(end ? "bundle-foot" : "ef-mobile") + tone}, content)
+        : h("tr", {class:"ef-row" + tone}, h("td", {colspan:9 + Number(showPerson) + (canWrite ? 2 : 0)}, content));
     }
     const selectAll = () => {
       const all = h("input", { type: "checkbox", class: "check", "aria-label": "이 페이지 전체 선택", disabled: !selectable.length });
@@ -244,7 +267,14 @@ export function renderEntries(el, { me, params, query }) {
         h("button", { type: "button", class: "sort-button", onclick: () => ((state.dir = state.sort === key ? -state.dir : -1), (state.sort = key), pager.reset(), paint()) },
           label, h("span", { class: "sort-ind", "aria-hidden": "true" }, state.sort === key ? (state.dir > 0 ? "▲" : "▼") : "↕")),
       );
+    const bundles = groups.filter(isBundle).length;
+    const expenses = groups.filter(g => g.kind === "expense").length;
+    const memberClass = e => !members.has(e) ? "" : members.get(e).group.kind === "expense" ? " bundle-member expense-group" : " bundle-member";
     clear(tableWrap).append(
+      h("div", {class:"entry-summary"}, h("strong", {}, `증빙 ${list.length}건`),
+        groups.length > bundles ? h("span", {}, icon("file"), `단건 ${groups.length - bundles}건`) : null,
+        bundles > expenses ? h("span", {class:"file-count"}, icon("layers"), `파일 묶음 ${bundles-expenses}개`) : null,
+        expenses ? h("span", {class:"expense-count"}, icon("receipt"), `실비 묶음 ${expenses}개`) : null),
       h(
         "table",
         { class: "table table-entries receipt-list" },
@@ -255,6 +285,7 @@ export function renderEntries(el, { me, params, query }) {
             "tr",
             {},
             canWrite ? h("th", { class: "cell-check" }, selectAll()) : null,
+            h("th", {scope:"col"}, "구분"),
             showPerson ? th("지국 · 특파원", "branchId") : null,
             th("사용일", "txnDate"),
             th("가맹점", "merchant"),
@@ -271,14 +302,15 @@ export function renderEntries(el, { me, params, query }) {
           "tbody",
           {},
           pageRows.map((e) => {
-            if (e.group) return heading(e.group, false);
+            if (e.group) return heading(e.group, false, e.end);
             const notes = (e.notices || []).length;
             const merchantMeta = [e.settlementEvidence?.service_period, e.merchantKo && e.merchantKo !== e.merchant ? e.merchant : null,
               e.orderNumber ? `#${e.orderNumber}` : null].filter(Boolean).join(" · ");
             return h(
               "tr",
-              { class: `row-link${selected.has(e.id) ? " selected" : ""}${e.amountEdit ? " amount-edited" : ""}`, onclick: () => open(e.id) },
+              { class: `row-link${memberClass(e)}${selected.has(e.id) ? " selected" : ""}${e.amountEdit ? " amount-edited" : ""}`, onclick: () => open(e.id, members.get(e)?.group) },
               canWrite ? h("td", { class: "cell-check" }, selectOne(e)) : null,
+              h("td", {class:"entry-kind"}, marker(e)),
               showPerson ? h("td", {}, personCell(e.branchId, sharedEntry(e) ? "shared" : e.correspondentId)) : null,
               h("td", { class: "mono" }, dateText(e.txnDate), h("div", { class: "q-line" }, periodBadge(periodOfEntry(e), currentPeriod()))),
               h(
@@ -302,11 +334,17 @@ export function renderEntries(el, { me, params, query }) {
       ),
       h("div", { class: "mobile-receipts" },
         selectable.length ? h("label", { class: "receipt-card-select-all" }, selectAll(), "이 페이지 전체 선택") : null,
-        h("ul", { class: "receipt-cards", "aria-label": "증빙 목록" }, pageRows.map((e) => e.group ? heading(e.group, true) : mobileReceiptCard(e, {
+        h("ul", { class: "receipt-cards", "aria-label": "증빙 목록" }, pageRows.map((e) => {
+          if (e.group) return heading(e.group, true, e.end);
+          const card = mobileReceiptCard(e, {
           selection: canWrite && EDITABLE_STATUS.has(e.status) ? selectOne(e) : null,
-          open: () => open(e.id), branch: showPerson ? personText(e.branchId, sharedEntry(e) ? "shared" : e.correspondentId) : null,
+          open: () => open(e.id, members.get(e)?.group), branch: showPerson ? personText(e.branchId, sharedEntry(e) ? "shared" : e.correspondentId) : null,
           below: [compactFlow(e), e.ineligibleAmount > 0 ? h("span", { class: "text-bad" }, `한도 초과 ${money(e.ineligibleAmount, e.currency)}`) : null],
-        })))),
+          });
+          card.className += memberClass(e);
+          card.querySelector(".receipt-card-meta").prepend(marker(e));
+          return card;
+        }))),
     );
   }
 
@@ -508,7 +546,7 @@ function mini(label, value, note, symbol, tone, onClick, pressed) {
 // ── 상세 서랍 ─────────────────────────────────────────────
 let openBack = null;
 
-export function openDrawer(id, me, onChanged, source = "local") {
+export function openDrawer(id, me, onChanged, source = "local", group = null) {
   if (openBack) openBack.close();
   const urls = [];
   const body = h("div", { class: "drawer-body" }, h("div", { class: "card-loading" }, spinner()));
@@ -526,7 +564,29 @@ export function openDrawer(id, me, onChanged, source = "local") {
     back.remove();
     document.body.classList.remove("no-scroll");
     openBack = null;
+    return true;
   };
+  function groupNav() {
+    if (!group || group.rows.length < 2) return null;
+    const index = group.rows.findIndex(row => row.id === id);
+    if (index < 0) return null;
+    async function move(to) {
+      if (to === index || !group.rows[to] || !back.isConnected) return;
+      if (await close()) openDrawer(group.rows[to].id, me, onChanged, source, group);
+    }
+    const jump = h("select", {class:"input input-sm", "aria-label":"묶음 내 증빙 선택",
+      onchange:() => {
+        const to = jump.selectedIndex;
+        jump.selectedIndex = index;
+        move(to);
+      }}, group.rows.map((row,i) => h("option", {selected:i === index},
+        [`${i+1} / ${group.rows.length}`, row.txnDate, row.settlementEvidence?.payee || row.merchantKo || row.merchant,
+          money(row.amount,row.currency)].filter(Boolean).join(" · "))));
+    const step = (dir, title) => h("button", {type:"button", class:"icon-btn", title, "aria-label":title,
+      disabled:!group.rows[index+dir], onclick:() => move(index+dir)}, icon("chevron"));
+    return h("nav", {class:"bundle-nav" + (group.kind === "expense" ? " expense-group" : ""), "aria-label":"묶음 내 이동"},
+      icon("layers"), step(-1,"이전 증빙"), jump, step(1,"다음 증빙"));
+  }
   const onKey = (e) => e.key === "Escape" && !document.querySelector(".modal-back, .receipt-photo-dialog[open]") && close();
   const back = h(
     "div",
@@ -535,7 +595,7 @@ export function openDrawer(id, me, onChanged, source = "local") {
       "aside",
       { class: "drawer", role: "dialog", "aria-modal": "true", "aria-label": "증빙 상세" },
       h("div", { class: "drawer-head" }, h("div", {}, titleEl, subEl), h("button", { class: "icon-btn", type: "button", title: "닫기", onclick: () => close() }, icon("x"))),
-      body,
+      groupNav(), body,
       foot,
     ),
   );
@@ -556,10 +616,11 @@ export function openDrawer(id, me, onChanged, source = "local") {
       const form = detailForm(e, me, cloud);
       if (!cloud && me.role === "imc" && (EDITABLE_STATUS.has(e.status) || ["submitted", "filed"].includes(e.status))
           && !e.splitFrom && !e.splitChildren?.length) {
-        form.node.querySelector(".detail-amount").append(amountCorrection(e, async () => {
+        form.node.querySelector(".detail-amount").append(amountCorrection(e, async amount => {
           await close(true);
           onChanged();
-          openDrawer(id, me, onChanged);
+          const updated = group && {...group, rows:group.rows.map(row => row.id === id ? {...row, amount} : row)};
+          openDrawer(id, me, onChanged, source, updated);
         }));
       }
       dirty = form.dirty;
@@ -609,6 +670,10 @@ function correspondentRow(e, me, cloud, onSaved) {
 
 function evidenceViewer(e, urls, cloud) {
   const ids = e.uploadIds || [];
+  const amount = e.aiAmount ?? e.handwrittenTotal ?? e.printedTotal;
+  const saved = e.amountMark;
+  const abort = new AbortController();
+  let unmark;
   const stage = h("div", { class: "viewer-stage" });
   const tabs = h("div", { class: "viewer-tabs", role: "tablist" });
   const nameOf = (uid, i) => (e.sources || []).find((s) => s.uploadId === uid)?.fileName || `증빙 ${i + 1}`;
@@ -626,7 +691,7 @@ function evidenceViewer(e, urls, cloud) {
     h("div", { class: "viewer-head" }, h("span", { class: "section-label" }, "원본 증빙"),
       h("div", { class: "viewer-controls" }, ids.length ? sizes : null, photoButton)),
     tabs, stage);
-  viewer.dispose = () => { request++; Object.values(cache).forEach(item => item.preview?.destroy()); };
+  viewer.dispose = () => { request++; abort.abort(); unmark?.(); Object.values(cache).forEach(item => item.preview?.destroy()); };
   sizes.addEventListener("change", () => {
     size = sizes.value;
     localStorage.setItem("es7.viewer.size", size);
@@ -636,6 +701,7 @@ function evidenceViewer(e, urls, cloud) {
   async function show(uid, i) {
     active = i;
     const mine = ++request;
+    unmark?.();
     [...tabs.children].forEach((t, j) => {
       t.classList.toggle("active", j === i);
       t.setAttribute("aria-selected", String(j === i));
@@ -659,6 +725,24 @@ function evidenceViewer(e, urls, cloud) {
       stage.scrollTo(0, 0);
       stage.dataset.size = size;
       const filename = nameOf(uid, i);
+      const direct = saved?.uploadId === uid && saved.value === amount && validBox(saved.box)
+        && (e.sources || []).some(s => s.uploadId === uid && s.page === saved.page && (s.doc ?? 0) === saved.doc);
+      const page = direct ? saved.page : pages[0] || 1;
+      const lookup = async findText => {
+        if (!Number.isFinite(amount)) return null;
+        const item = cache[uid];
+        item.location ||= (async () => {
+          if (direct) return saved.box;
+          if (saved || pages.length > 1) return null;
+          const hit = findText ? await findText().catch(() => null) : null;
+          if (hit?.box) return hit.box;
+          if (!pages.length || abort.signal.aborted) return null;
+          const params = new URLSearchParams({entry:e.id,page,source:cloud?"cloud":"local"});
+          const result = await api.get(`/uploads/${encodeURIComponent(uid)}/amount-location?${params}`,abort.signal);
+          return result.value === amount && validBox(result.box) ? result.box : null;
+        })().catch(() => null);
+        return item.location;
+      };
       const downloadFallback = (message) => {
         viewer.dataset.kind = "download";
         clear(stage).append(h("div", { class: "viewer-empty" }, icon("image", "ic empty-ic"), h("div", {}, message),
@@ -666,17 +750,18 @@ function evidenceViewer(e, urls, cloud) {
       };
       if (type === "application/pdf") {
         viewer.dataset.kind = "pdf";
-        cache[uid].preview ||= pdfPreview(cache[uid].blob, url, filename, pages[0] || 1);
+        cache[uid].preview ||= pdfPreview(cache[uid].blob, url, filename, page, {lookup,amount,direct});
         const preview = cache[uid].preview;
         stage.append(preview.button);
         photoButton.onclick = () => preview.button.click();
         const zoom = size === "large" ? "150" : size === "small" ? "65" : "page-fit";
-        stage.append(h("iframe", { class: "viewer-pdf", src: `${url}#page=${pages[0] || 1}&zoom=${zoom}`, title: filename }));
+        stage.append(h("iframe", { class: "viewer-pdf", src: `${url}#page=${page}&zoom=${zoom}`, title: filename }));
       } else if (type === "image/heic" || type === "image/heif") {
         downloadFallback("이 사진 형식은 브라우저에서 미리 볼 수 없습니다.");
       } else {
         viewer.dataset.kind = "image";
-        const openPhoto = () => openReceiptPhoto(viewer, url, filename);
+        const location = lookup();
+        const openPhoto = () => openReceiptPhoto(viewer, url, filename, location, direct ? amount : null);
         const openLabel = `원본 증빙 열기 · ${filename}`;
         photoButton.onclick = openPhoto;
         const img = h("img", { class: "viewer-img", src: url, alt: "", draggable: false, onerror: () => {
@@ -686,6 +771,7 @@ function evidenceViewer(e, urls, cloud) {
           h("span", { class: "viewer-photo-preview" }, img),
           h("span", { class: "viewer-photo-caption" }, "원본 증빙"),
           h("span", { class: "viewer-photo-expand" }, icon("expand"))));
+        unmark = markPhoto(img, location, direct ? amount : null);
       }
     } catch (ex) {
       if (mine !== request) return;
@@ -708,13 +794,14 @@ function evidenceViewer(e, urls, cloud) {
       ),
     );
   });
-  if (ids.length) show(ids[0], 0);
+  const initial = Math.max(0,ids.indexOf(saved?.uploadId));
+  if (ids.length) show(ids[initial], initial);
   else stage.append(h("div", { class: "viewer-empty" }, icon("file", "ic empty-ic"), h("div", {}, "연결된 원본 증빙이 없습니다.")));
 
   return viewer;
 }
 
-function openReceiptPhoto(viewer, url, filename) {
+function openReceiptPhoto(viewer, url, filename, location, amount) {
   const levels = [1, 1.5, 2, 3, 4];
   const fitWidth = getComputedStyle(viewer).getPropertyValue("--receipt-photo-width-fit").trim() === "1";
   const fitLabel = fitWidth ? "너비 맞춤" : "전체 맞춤";
@@ -725,6 +812,7 @@ function openReceiptPhoto(viewer, url, filename) {
   const fit = h("button", { class: "receipt-photo-fit", type: "button", "aria-label": fitLabel, onclick: () => changeZoom(0) });
   const photo = h("img", { class: "receipt-photo-img", src: url, alt: filename, draggable: false, onload: resize });
   const frame = h("div", { class: "receipt-photo-frame" }, photo);
+  const unmark = markPhoto(photo,location,amount);
   const viewport = h("div", { class: "receipt-photo-viewport", role: "region", "aria-label": "원본 사진", tabindex: "0" }, frame);
   const close = h("button", { class: "icon-btn receipt-photo-close", type: "button", "aria-label": "원본 보기 닫기",
     autofocus: true, onclick: () => dialog.close() }, icon("x"));
@@ -761,6 +849,7 @@ function openReceiptPhoto(viewer, url, filename) {
 
   const observer = new ResizeObserver(resize);
   dialog.addEventListener("close", () => {
+    unmark();
     observer.disconnect();
     dialog.remove();
   }, { once: true });
@@ -793,7 +882,7 @@ function amountCorrection(e, refresh) {
       await api.post("/entries/" + e.id + "/correct-amount",
         {amount: amount.valueAsNumber, expectedAmount: e.amount ?? null, expectedStatus: e.status});
       toast("금액을 정정했습니다", "ok");
-      await refresh();
+      await refresh(amount.valueAsNumber);
     } catch (error) {
       toast(errorText(error), "bad");
       button.disabled = false;

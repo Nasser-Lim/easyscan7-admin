@@ -1,4 +1,5 @@
-import { h, icon, spinner } from './ui.js';
+import { h, icon, spinner } from "./ui.js?v=3bded3b";
+import { outline, textAmount } from "./amountmark.js?v=3bded3b";
 
 // PDF.js는 같은 사이트의 정적 파일로만 로드한다. 원본과 렌더링은 브라우저 안에서 처리한다.
 let engine;
@@ -10,8 +11,9 @@ async function pdfEngine() {
   return engine;
 }
 
-export function pdfPreview(blob, url, filename, firstPage = 1) {
+export function pdfPreview(blob, url, filename, firstPage = 1, marker = null) {
   let task, document, disposed = false;
+  let marking = Promise.resolve(null);
   const canvas = h('canvas', {class:'pdf-thumb', 'aria-hidden':'true'});
   const caption = h('span', {class:'pdf-preview-label'}, h('strong', {}, '원본 PDF'),
     h('small', {}, `${firstPage}쪽 · 눌러서 확대`));
@@ -28,10 +30,26 @@ export function pdfPreview(blob, url, filename, firstPage = 1) {
     if (disposed) return;
     const page = await document.getPage(Math.min(firstPage, document.numPages));
     const bounds = page.getViewport({scale:1});
+    if (marker && firstPage === page.pageNumber) {
+      marking = marker.lookup(async () => textAmount((await page.getTextContent()).items,bounds,marker.amount));
+    }
     const viewport = page.getViewport({scale:Math.min(110 / bounds.width, 130 / bounds.height)});
     canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
     await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
     button.classList.add('pdf-ready');
+    marking.then(async box => {
+      if (!box || disposed) return;
+      outline(canvas,box,marker.direct ? marker.amount : null);
+      const image = h('canvas', {class:'pdf-marked-page', 'aria-label':'판독 금액 위치'});
+      const view = page.getViewport({scale:Math.min(1600/bounds.width,5000/bounds.height,
+        Math.sqrt(5000000/(bounds.width*bounds.height)))});
+      image.width = Math.ceil(view.width); image.height = Math.ceil(view.height);
+      await page.render({canvasContext:image.getContext('2d'),viewport:view}).promise;
+      if (disposed) return;
+      outline(image,box,marker.direct ? marker.amount : null);
+      button.append(image);
+      button.classList.add('has-mark');
+    }).catch(() => {}); // 렌더링 실패 시 기본 원본 뷰어 유지
   })();
   // 열기 전 오류도 처리해 콘솔에 미처리 Promise를 남기지 않는다.
   ready.catch(() => caption.querySelector('small').textContent = '눌러서 원본 확인');
@@ -93,6 +111,10 @@ export function pdfPreview(blob, url, filename, firstPage = 1) {
         body.replaceChildren(frame); body.scrollTo(0,0);
         rendering = page.render({canvasContext:image.getContext('2d'),viewport});
         await rendering.promise;
+        if (number === firstPage) {
+          const box = await marking;
+          if (mine === ticket && dialog.open) outline(image,box,marker?.direct ? marker.amount : null);
+        }
       } catch(error) {
         if (mine === ticket && error.name !== 'RenderingCancelledException' && dialog.open)
           body.replaceChildren(h('p', {class:'pdf-load-error'}, '이 페이지를 표시할 수 없습니다. PDF 원본을 확인해 주세요.'));

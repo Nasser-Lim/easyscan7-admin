@@ -1,17 +1,39 @@
 // 저장·선택·결재 단위는 개별 거래다. 파일 표시는 필터가 끝난 거래로만 만든다.
-import { chip, h, icon, money, statusChip } from "./ui.js?v=365e6f7";
+import { chip, h, icon, isCoreAccount, money, statusChip } from "./ui.js?v=3bded3b";
 
-export function fileGroups(entries) {
+export function fileGroups(entries, scope = entries) {
+  return groupRows(entries, scope, null);
+}
+
+// 증빙 목록에서만 실비를 계정으로 합친다. 업로드 결과는 원본 파일 단위를 유지한다.
+export function entryGroups(entries, scope, periodOf) {
+  return groupRows(entries, scope, periodOf);
+}
+
+function groupRows(entries, scope, periodOf) {
   const groups = new Map();
+  const sizes = new Map();
+  const expense = e => periodOf && e.account?.trim() && !isCoreAccount(e.account.trim());
+  const keyOf = e => {
+    if (isCoreAccount(e.account?.trim())) return Symbol();
+    if (expense(e)) return JSON.stringify(["expense", e.branchId, periodOf(e), e.account.trim()]);
+    const key = e.sources?.[0]?.uploadId || e.uploadIds?.[0];
+    return key ? JSON.stringify([e.branchId, key]) : Symbol();
+  };
+  if (scope !== entries) for (const entry of scope) {
+    const id = keyOf(entry);
+    sizes.set(id, (sizes.get(id) || 0) + 1);
+  }
   for (const entry of entries) {
     const src = entry.sources?.[0];
-    const key = src?.uploadId || entry.uploadIds?.[0];
     // 구버전에서 여러 파일에 걸쳐 병합한 건도 첫 출처에 한 번만 표시한다.
-    const id = key ? JSON.stringify([entry.branchId, key]) : Symbol();
-    if (!groups.has(id)) groups.set(id, { id, name: src?.fileName || entry.fileNames?.[0] || "증빙", rows: [] });
+    const id = keyOf(entry);
+    if (!groups.has(id)) groups.set(id, expense(entry)
+      ? {id, name:entry.account.trim(), kind:"expense", period:periodOf(entry), branch:entry.branchId, rows:[]}
+      : {id, name:src?.fileName || entry.fileNames?.[0] || "증빙", kind:"file", rows:[]});
     groups.get(id).rows.push(entry);
   }
-  return [...groups.values()];
+  return [...groups.values()].map(g => ({...g, size: sizes.get(g.id) || g.rows.length}));
 }
 
 export function totals(rows) {
@@ -25,7 +47,7 @@ export function totals(rows) {
   return { sums: [...minor].map(([currency, cents]) => [currency, cents / 100]), missing };
 }
 
-export function fileHeading(group, {partial = false, filtered = false} = {}) {
+export function fileHeading(group, {partial = false, filtered = false, bundle = false, location} = {}) {
   const {rows, name} = group;
   const current = rows.filter(e => e.status !== "deleted");
   const { sums, missing } = totals(current);
@@ -34,13 +56,15 @@ export function fileHeading(group, {partial = false, filtered = false} = {}) {
   const people = new Set(current.flatMap(e => (e.settlementEvidence?.payroll_components || []).map(p => p.payee || e.settlementEvidence.payee)).filter(Boolean));
   const states = new Set(current.map(e => e.status));
   return [
-    icon(/\.pdf$/i.test(name) ? "pdf" : "image", "ic ef-type"),
+    bundle ? h("span", {class:"bundle-tag"}, location ? [icon(expenseIcon(name)), "실비"] : [icon("layers"), "파일"],
+      h("b", {}, group.size > current.length ? `${group.size}건 중 ${current.length}건` : `${current.length}건`))
+      : icon(/\.pdf$/i.test(name) ? "pdf" : "image", "ic ef-type"),
     h("span", {class: "ef-name"}, h("strong", {title: name}, name),
-      h("span", {class: "ef-meta"}, accounts.join(" · "), icon("receipt"), `${current.length}건`,
+      h("span", {class: "ef-meta"}, location || accounts.join(" · "), bundle ? null : [icon("receipt"), `${current.length}건`],
         people.size ? [icon("user"), `${people.size}명`] : null,
         partial ? chip("일부 누락", "warn") : null, missing ? chip(`금액 미확인 ${missing}`, "warn") : null,
         states.size === 1 ? statusChip(current[0].status) : review ? chip(`검토 ${review}`, "warn") : null)),
-    h("span", {class: "ef-total"}, h("small", {}, filtered ? "조회 소계" : partial || missing ? "판독 소계" : "증빙 합계"),
+    h("span", {class: "ef-total"}, h("small", {}, filtered ? "조회 소계" : partial || missing ? "판독 소계" : location ? "계정 합계" : "증빙 합계"),
       sums.length ? sums.map(([c, n]) => h("b", {}, money(n, c))) : "—"),
     icon("chevron", "ic ef-arrow"),
   ];
@@ -59,6 +83,10 @@ const layouts = [
   [/세금|연납|수수료/, "receipt", "세금·공과금", "납부처", "부과 기간", "납부일"],
   [/.*/, "file", "실비 내역", "지급 대상", "적용 기간", "사용일"],
 ];
+
+export function expenseIcon(account) {
+  return layouts.find(([pattern]) => pattern.test(account))[1];
+}
 
 export function expenseFacts(entry) {
   const meta = entry.settlementEvidence || {};

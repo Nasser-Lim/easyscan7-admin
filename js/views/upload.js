@@ -1,16 +1,16 @@
 // 증빙 업로드 — PDF·스크린샷 여러 개를 한 번에 올리면 AI 가 증빙으로 나눈다(POST /intake).
 // 적용 분기를 직접 고르거나 사용일로 자동 결정한다. 업로드 진행·처리 결과 보관은 uploadjob.js 가 맡는다.
 import {
-  accountSelect, bytes, chip, clear, currentQuarter, errorText, field, h, icon, money, noticeParts, sharedAccount,
+  accountSelect, bytes, chip, clear, currentQuarter, errorText, field, h, icon, isCoreAccount, money, noticeParts, sharedAccount,
   quarterLabel, select, statusChip, tip, toast, branchCorrespondents,
-} from "../ui.js?v=365e6f7";
-import { fileGroups, fileHeading } from "../evidencefile.js?v=365e6f7";
-import { aiGateMark } from "../aigate.js?v=365e6f7";
-import { api } from "../api.js?v=365e6f7";
-import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=365e6f7";
-import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=365e6f7";
-import { limitsCard } from "./limits.js?v=365e6f7";
-import { pageHeader } from "./shell.js?v=365e6f7";
+} from "../ui.js?v=3bded3b";
+import { fileGroups, fileHeading } from "../evidencefile.js?v=3bded3b";
+import { aiGateMark } from "../aigate.js?v=3bded3b";
+import { api } from "../api.js?v=3bded3b";
+import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=3bded3b";
+import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=3bded3b";
+import { limitsCard } from "./limits.js?v=3bded3b";
+import { pageHeader } from "./shell.js?v=3bded3b";
 
 const MAX_FILES = 50;
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -208,8 +208,8 @@ function tipsCard() {
     h("div", {}, h("span", {class:"ef-stack"}, icon("file"), stacked ? icon("file") : null), left),
     icon("chevron"), h("div", {}, icon(end), right));
   return h("section", {class: "card ef-guide"},
-    example("여러 파일", "파일별 분리", true, "list"),
-    example("한 파일 · 여러 건", "합계와 상세", false, "sum"));
+    example("결재 대상", "영수증별 단건", true, "list"),
+    example("비결재 실비", "계정별 묶음", false, "sum"));
 }
 
 function whenText(at) {
@@ -261,16 +261,17 @@ function batchView(b, go, live) {
     const key = group.rows[0].sources?.[0]?.uploadId;
     ids.delete(key);
     const rows = group.rows;
-    parts.push(h("details", {class: "ef-file", open: groups.length === 1 && rows.length <= 5},
-      h("summary", {class:"ef-heading"}, fileHeading(group, {partial:failed.has(key)})),
-      rows.map(e => {
+    const lines = rows.map(e => {
         const meta = e.settlementEvidence || {};
         const sub = [e.txnDate || "날짜 확인", meta.service_period, e.sources?.[0]?.page ? e.sources[0].page + "쪽" : ""].filter(Boolean);
         return h("button", {type:"button", class:"ef-line", disabled:e.status === "deleted", onclick:() => go(`entries/${e.entryId}?work=1`)},
           h("span", {class:"ef-name"}, h("strong", {}, meta.payee || e.merchantKo || e.merchant || e.account),
             h("small", {}, sub.join(" · "))),
           h("b", {}, money(e.amount, e.currency)), statusChip(e.status), aiGateMark(e.aiGate) || null, icon("chevron"));
-      })));
+      });
+    if (isCoreAccount(rows[0].account?.trim())) parts.push(...lines);
+    else parts.push(h("details", {class: "ef-file", open: groups.length === 1 && rows.length <= 5},
+      h("summary", {class:"ef-heading"}, fileHeading(group, {partial:failed.has(key)})), lines));
   }
   for (const u of r.uploads || []) {
     if (ids.has(u.uploadId)) parts.push(note("warn", failed.has(u.uploadId) ? "판독 실패" : "신규 거래 없음", u.fileName));
