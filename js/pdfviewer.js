@@ -1,5 +1,5 @@
-import { h, icon, spinner } from "./ui.js?v=3bded3b";
-import { outline, textAmount } from "./amountmark.js?v=3bded3b";
+import { h, icon, spinner } from "./ui.js?v=9a3ddbe";
+import { centerAmount, outline, textAmount } from "./amountmark.js?v=9a3ddbe";
 
 // PDF.js는 같은 사이트의 정적 파일로만 로드한다. 원본과 렌더링은 브라우저 안에서 처리한다.
 let engine;
@@ -14,6 +14,8 @@ async function pdfEngine() {
 export function pdfPreview(blob, url, filename, firstPage = 1, marker = null) {
   let task, document, disposed = false;
   let marking = Promise.resolve(null);
+  let markedImage, markedBox;
+  const center = () => { if (markedImage) centerAmount(markedImage, markedBox); };
   const canvas = h('canvas', {class:'pdf-thumb', 'aria-hidden':'true'});
   const caption = h('span', {class:'pdf-preview-label'}, h('strong', {}, '원본 PDF'),
     h('small', {}, `${firstPage}쪽 · 눌러서 확대`));
@@ -49,6 +51,9 @@ export function pdfPreview(blob, url, filename, firstPage = 1, marker = null) {
       outline(image,box,marker.direct ? marker.amount : null);
       button.append(image);
       button.classList.add('has-mark');
+      markedImage = image;
+      markedBox = box;
+      center();
     }).catch(() => {}); // 렌더링 실패 시 기본 원본 뷰어 유지
   })();
   // 열기 전 오류도 처리해 콘솔에 미처리 Promise를 남기지 않는다.
@@ -72,7 +77,7 @@ export function pdfPreview(blob, url, filename, firstPage = 1, marker = null) {
         h('div', {class:'receipt-photo-zoom'},
           h('button', {class:'icon-btn', 'aria-label':'축소', onclick:() => changeZoom(scale / 1.5)}, icon('minus')), zoom,
           h('button', {class:'icon-btn', 'aria-label':'확대', onclick:() => changeZoom(scale * 1.5)}, icon('plus')))));
-    dialog.addEventListener('close', () => {ticket++;rendering?.cancel();dialog.remove();button.focus();}, {once:true});
+    dialog.addEventListener('close', () => {ticket++;rendering?.cancel();dialog.remove();button.focus({preventScroll:true});}, {once:true});
     button.closest('.viewer').append(dialog);
     dialog.showModal();
     body.append(spinner());
@@ -100,6 +105,10 @@ export function pdfPreview(blob, url, filename, firstPage = 1, marker = null) {
         if (mine !== ticket || !dialog.open) return;
         const bounds = page.getViewport({scale:1});
         const fit = Math.min((body.clientWidth-24)/bounds.width,(body.clientHeight-24)/bounds.height);
+        if (mine === 1 && marker && (marker.direct || markedBox)) {
+          scale = Math.min(4, (body.clientWidth-24)/bounds.width/fit);
+          if (scale > 1) zoom.textContent = "너비 맞춤";
+        }
         const ratio = Math.min(window.devicePixelRatio || 1, 2);
         const pixels = Math.min(fit*scale*ratio, Math.sqrt(8_000_000/(bounds.width*bounds.height)), 12000/Math.max(bounds.width,bounds.height));
         const viewport = page.getViewport({scale:pixels});
@@ -113,7 +122,10 @@ export function pdfPreview(blob, url, filename, firstPage = 1, marker = null) {
         await rendering.promise;
         if (number === firstPage) {
           const box = await marking;
-          if (mine === ticket && dialog.open) outline(image,box,marker?.direct ? marker.amount : null);
+          if (mine === ticket && dialog.open && box) {
+            outline(image,box,marker?.direct ? marker.amount : null);
+            if (mine === 1 || scale > 1) centerAmount(image,box);
+          }
         }
       } catch(error) {
         if (mine === ticket && error.name !== 'RenderingCancelledException' && dialog.open)
@@ -121,5 +133,5 @@ export function pdfPreview(blob, url, filename, firstPage = 1, marker = null) {
       }
     }
   }
-  return {button, destroy:() => {disposed=true;task?.destroy();}};
+  return {button, center, destroy:() => {disposed=true;task?.destroy();}};
 }

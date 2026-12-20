@@ -1,4 +1,4 @@
-import { h } from "./ui.js?v=3bded3b";
+import { h } from "./ui.js?v=9a3ddbe";
 
 export function validBox(box) {
   return Array.isArray(box) && box.length === 4 && box.every(n => Number.isFinite(n) && n >= 0 && n <= 1000)
@@ -49,12 +49,34 @@ export function outline(canvas, box, amount) {
   ctx.restore();
 }
 
+// 원본 영역만 이동한다. 영수증 끝에 찍힌 금액도 중앙에 올 수 있도록 부족한 여백을 보충한다.
+export function centerAmount(image, box) {
+  if (!validBox(box) || !image.isConnected) return;
+  const frame = image.closest(".viewer-photo,.pdf-preview,.pdf-full-frame,.receipt-photo-frame");
+  const viewport = frame?.parentElement;
+  if (!viewport || !image.clientHeight || !viewport.clientHeight) return;
+  const half = viewport.clientHeight / 2;
+  const mid = image.clientHeight * (box[0] + box[2]) / 2000;
+  frame.style.paddingTop = Math.max(12, half - mid) + "px";
+  frame.style.paddingBottom = Math.max(12, half - (image.clientHeight - mid)) + "px";
+  const rect = image.getBoundingClientRect();
+  const bounds = viewport.getBoundingClientRect();
+  viewport.scrollTop += rect.top + mid - bounds.top - viewport.clientTop - half;
+  viewport.scrollLeft += rect.left + rect.width * (box[1] + box[3]) / 2000
+    - bounds.left - viewport.clientLeft - viewport.clientWidth / 2;
+}
+
 export function markPhoto(img, result, amount) {
   const border = h("span", {class:"amount-outline", "aria-hidden":"true", hidden:true});
   img.after(border);
-  let box;
+  let box, centered = false, disposed = false;
   function position() {
-    if (!box || !img.naturalWidth || !img.clientWidth) return;
+    if (disposed || !box || !img.naturalWidth || !img.clientWidth) return;
+    if (!centered) {
+      img.closest(".viewer-photo")?.classList.add("has-mark");
+      centerAmount(img, box);
+      centered = true;
+    }
     const scale = Math.min(img.clientWidth/img.naturalWidth,img.clientHeight/img.naturalHeight);
     const w = scale*img.naturalWidth, h = scale*img.naturalHeight;
     const [t,l,b,r] = displayBox(box,w,h,amount);
@@ -69,5 +91,5 @@ export function markPhoto(img, result, amount) {
   observer.observe(img);
   observer.observe(img.parentElement);
   result.then(value => { box=value; position(); });
-  return () => observer.disconnect();
+  return () => { disposed = true; observer.disconnect(); };
 }

@@ -2056,11 +2056,21 @@ body .detail-amount .amount-value {font-size:24px}
 .viewer-photo-preview {position:relative}
 .amount-outline {position:absolute;border:3px solid #e00021;box-shadow:0 0 0 1px white,inset 0 0 0 1px white;pointer-events:none}
 .viewer-photo-preview .amount-outline {border-width:2px}
+.viewer-stage:has(.has-mark) {display:block;overflow-anchor:none}
+.pdf-preview.has-mark {display:block;background:none;width:100%;border:0;padding:8px;cursor:zoom-in}
+.pdf-preview.has-mark>:not(.pdf-marked-page),.pdf-preview.has-mark+.viewer-pdf {display:none}
+.pdf-preview.has-mark .pdf-marked-page {display:block;width:100%;margin:auto;box-shadow:0 2px 8px #173d512b}
 @media(min-width:761px) {
-  .viewer-stage:has(.pdf-preview.has-mark) {display:block}
-  .pdf-preview.has-mark {display:block;background:none;width:100%;border:0;padding:8px;cursor:zoom-in}
-  .pdf-preview.has-mark>:not(.pdf-marked-page),.pdf-preview.has-mark+.viewer-pdf {display:none}
-  .pdf-preview.has-mark .pdf-marked-page {display:block;width:100%;margin:auto;box-shadow:0 2px 8px #173d512b}
   .viewer-stage[data-size=small] .pdf-marked-page {width:65%}
   .viewer-stage[data-size=large] .pdf-marked-page {width:150%}
+}
+@media(max-width:760px) {
+  .drawer .viewer .viewer-stage:has(.has-mark) {
+    flex:none;height:clamp(100px,16svh,144px);overflow:auto;overscroll-behavior:contain;
+    background:#e9eff4;border:1px solid var(--line);border-radius:10px;
+  }
+  .viewer-photo.has-mark {display:block;background:transparent;border:0}
+  .viewer-photo.has-mark .viewer-photo-preview {width:100%;height:auto;overflow:visible;border:0}
+  .viewer-photo.has-mark .viewer-photo-caption,.viewer-photo.has-mark .viewer-photo-expand {display:none}
+  .viewer[data-kind="image"] .viewer-photo.has-mark .viewer-img {display:block;width:100%;height:auto}
 }
