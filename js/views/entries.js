@@ -1,25 +1,25 @@
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=9a3ddbe";
-import { pdfPreview } from "../pdfviewer.js?v=9a3ddbe";
-import { validBox, markPhoto } from "../amountmark.js?v=9a3ddbe";
+import { api } from "../api.js?v=b50c4f4";
+import { pdfPreview } from "../pdfviewer.js?v=b50c4f4";
+import { validBox, markPhoto } from "../amountmark.js?v=b50c4f4";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=9a3ddbe";
+} from "../ui.js?v=b50c4f4";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=9a3ddbe";
-import { aiGatePanel } from "../aigate.js?v=9a3ddbe";
-import { branchFlag } from "../branchicons.js?v=9a3ddbe";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=9a3ddbe";
-import { createPager } from "../pager.js?v=9a3ddbe";
-import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=9a3ddbe";
-import { sharedEntry } from "../ui.js?v=9a3ddbe";
-import { compactFlow, flowDiagram } from "../flow.js?v=9a3ddbe";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=9a3ddbe";
-import { refreshInboxBadge } from "./inbox.js?v=9a3ddbe";
-import { pageHeader } from "./shell.js?v=9a3ddbe";
+  savedDateRange, unitName } from "../period.js?v=b50c4f4";
+import { aiGatePanel } from "../aigate.js?v=b50c4f4";
+import { branchFlag } from "../branchicons.js?v=b50c4f4";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=b50c4f4";
+import { createPager } from "../pager.js?v=b50c4f4";
+import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=b50c4f4";
+import { sharedEntry } from "../ui.js?v=b50c4f4";
+import { compactFlow, flowDiagram } from "../flow.js?v=b50c4f4";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=b50c4f4";
+import { refreshInboxBadge } from "./inbox.js?v=b50c4f4";
+import { pageHeader } from "./shell.js?v=b50c4f4";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_GROUPS = { writing: WRITING_STATUSES, review: IN_REVIEW };
@@ -73,7 +73,12 @@ export function renderEntries(el, { me, params, query }) {
   // 필터의 묶음 선택지는 실제 계정 이름과 구분한다.
   const groups = new Map([REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS].map(key =>
     [key, h("option", { value: "", selected: state.account === key }, key.description)]));
-  account.firstElementChild.after(...groups.values());
+  const [reviewOptions, expenseOptions] = account.querySelectorAll("optgroup");
+  reviewOptions.prepend(groups.get(REVIEW_ACCOUNTS));
+  reviewOptions.before(h("hr"));
+  reviewOptions.after(h("hr"));
+  if (expenseOptions) expenseOptions.prepend(groups.get(NON_REVIEW_ACCOUNTS));
+  else account.append(groups.get(NON_REVIEW_ACCOUNTS));
   const status = select(STATUS_OPTIONS, state.status, { class: "input input-sm", "aria-label": "상태 필터" });
   // 지국·특파원 필터(2026-12-04) — 지국이 바뀌면 서버에서 다시 읽고, 특파원은 받은 목록에서 거른다
   // '전체 지국' 칸 없이 특파원 칸 하나로 거른다(2026-12-05) — 본사는 전 지국을 받아 화면에서 특파원별로 거른다
@@ -97,7 +102,12 @@ export function renderEntries(el, { me, params, query }) {
     }, label, count);
     return { value, label, count, button };
   });
-  const accountPresets = h("div", { class: "entry-account-presets", role: "group", "aria-label": "계정 빠른 필터" }, accountButtons.map(({ button }) => button));
+  const presetGroup = (label, buttons) => h("div", { class: "account-preset-group", role: "group", "aria-label": label },
+    buttons.map(({button}) => button));
+  const accountPresets = h("div", { class: "entry-account-presets", role: "group", "aria-label": "계정 빠른 필터" },
+    presetGroup("전체 계정", accountButtons.slice(0, 1)),
+    presetGroup("결재 대상", accountButtons.slice(1, -1)),
+    presetGroup(NON_REVIEW_ACCOUNT_LABEL, accountButtons.slice(-1)));
   const statusSelection = h("span", { class: "entry-preset-selection" });
   const accountSelection = h("span", { class: "entry-preset-selection" });
   const presets = h("div", { class: "entry-presets" },
@@ -219,6 +229,8 @@ export function renderEntries(el, { me, params, query }) {
       return;
     }
     const groups = entryGroups(list, rows, periodOfEntry);
+    const showApproval = groups.some(group => group.kind !== "expense");
+    const columnCount = 7 + Number(showPerson) + (showApproval ? 2 : 0) + (canWrite ? 2 : 0);
     const isBundle = group => group.kind === "expense" || group.size > 1;
     const members = new Map();
     const pageRows = pager.slice(groups).flatMap(group => {
@@ -257,7 +269,7 @@ export function renderEntries(el, { me, params, query }) {
           onclick:() => open(group.rows[0].id, group)}, icon("receipt"), "상세 보기")) : toggle;
       const tone = (expense ? " expense-group" : "") + (isOpen ? " bundle-open" : "");
       return mobile ? h("li", {class:(end ? "bundle-foot" : "ef-mobile") + tone}, content)
-        : h("tr", {class:"ef-row" + tone}, h("td", {colspan:9 + Number(showPerson) + (canWrite ? 2 : 0)}, content));
+        : h("tr", {class:"ef-row" + tone}, h("td", {colspan:columnCount}, content));
     }
     const selectAll = () => {
       const all = h("input", { type: "checkbox", class: "check", "aria-label": "이 페이지 전체 선택", disabled: !selectable.length });
@@ -307,8 +319,8 @@ export function renderEntries(el, { me, params, query }) {
             th("계정", "account"),
             th("증빙", "docType"),
             th("금액", "amount", "num"),
-            th("상태", "status"),
-            h("th", { scope: "col" }, "결재 단계"),
+            showApproval ? th("상태", "status") : null,
+            showApproval ? h("th", { scope: "col" }, "결재 단계") : null,
             th("등록", "createdAt"),
             canWrite ? h("th", { class: "cell-del" }) : null,
           ),
@@ -339,8 +351,10 @@ export function renderEntries(el, { me, params, query }) {
               h("td", { class: "num" }, h("span", { class: "strong amount-value" }, money(e.amount, e.currency)),
                 e.amountEdit ? h("div", {}, amountEditNote(e)) : null,
                 e.ineligibleAmount > 0 ? h("div", { class: "cell-sub text-bad" }, `한도 초과 ${money(e.ineligibleAmount, e.currency)}`) : null),
-              h("td", {}, statusChip(e.status), resubmittedBadge(e)),
-              h("td", {}, compactFlow(e)),
+              !showApproval ? null : members.get(e)?.group.kind === "expense" ? h("td", {colspan:2}) : [
+                h("td", {}, statusChip(e.status), resubmittedBadge(e)),
+                h("td", {}, compactFlow(e)),
+              ],
               h("td", { class: "cell-sub mono", title: dateTime(e.createdAt) }, dateTime(e.createdAt).slice(5)),
               canWrite ? h("td", { class: "cell-del" }, EDITABLE_STATUS.has(e.status) ? rowDelete(e) : null) : null,
             );
@@ -351,10 +365,12 @@ export function renderEntries(el, { me, params, query }) {
         selectable.length ? h("label", { class: "receipt-card-select-all" }, selectAll(), "이 페이지 전체 선택") : null,
         h("ul", { class: "receipt-cards", "aria-label": "증빙 목록" }, pageRows.map((e) => {
           if (e.group) return heading(e.group, true, e.end);
+          const showStatus = members.get(e)?.group.kind !== "expense";
           const card = mobileReceiptCard(e, {
+          showStatus,
           selection: canWrite && EDITABLE_STATUS.has(e.status) ? selectOne(e) : null,
           open: () => open(e.id, members.get(e)?.group), branch: showPerson ? personText(e.branchId, sharedEntry(e) ? "shared" : e.correspondentId) : null,
-          below: [compactFlow(e), e.ineligibleAmount > 0 ? h("span", { class: "text-bad" }, `한도 초과 ${money(e.ineligibleAmount, e.currency)}`) : null],
+          below: showStatus ? [compactFlow(e), e.ineligibleAmount > 0 ? h("span", { class: "text-bad" }, `한도 초과 ${money(e.ineligibleAmount, e.currency)}`) : null] : null,
           });
           card.className += memberClass(e);
           card.querySelector(".receipt-card-meta").prepend(marker(e));

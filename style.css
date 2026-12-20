@@ -343,7 +343,10 @@ select.input { padding-right: 28px; }
 .kpis > .card-loading { grid-column: 1 / -1; padding: 22px 0; background: var(--surface); }
 .kpis-sm { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .entries-kpis { margin-bottom: 7px; }
-.entry-account-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.entry-account-presets { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.account-preset-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.account-preset-group + .account-preset-group { padding-left: 12px; border-left: 1px solid var(--line-strong); }
+.account-preset-group:first-child, .account-preset-group:last-child { flex: none; }
 .entry-account-presets .btn { border-radius: 20px; color: var(--text-2); box-shadow: var(--shadow-1); }
 .entry-account-presets .btn[aria-pressed="true"] { background: var(--sbs-sky-50); border-color: #86a9bf; color: var(--sbs-blue-700); }
 .account-preset-count {
@@ -839,7 +842,9 @@ select.input { padding-right: 28px; }
   .entries-kpis .kpi { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 5px 6px; box-shadow: none; }
   .entries-kpis :is(.kpi-icon, .kpi-sub), .entries-kpis .kpi:last-child { display: none; }
   .entries-kpis .kpi-value { font-size: 13px; }
-  .entry-account-presets { gap: 4px; }
+  .entry-account-presets { align-items: stretch; flex-direction: column; gap: 7px; }
+  .account-preset-group { gap: 4px; }
+  .account-preset-group + .account-preset-group { padding: 7px 0 0; border-left: none; border-top: 1px solid var(--line-strong); }
   .entry-account-presets .btn { min-height: 32px; padding-inline: 6px; font-size: 11.5px; gap: 4px; }
 
   .mobile-nav { display: flex; position: fixed; z-index: 30; inset: auto 0 0; gap: 2px;

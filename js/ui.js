@@ -323,7 +323,7 @@ export function statusChip(status) {
   return h("span", { class: `chip ${s.cls}${symbol ? " chip-with-icon" : ""}` }, symbol ? icon(symbol) : null, s.label);
 }
 
-export function mobileReceiptCard(entry, { open, selection, branch, statusDetail, below }) {
+export function mobileReceiptCard(entry, { open, selection, branch, statusDetail, below, showStatus = true }) {
   const details = [branch, dateText(entry.txnDate), entry.account].filter(Boolean).join(" · ");
   return h("li", { class: `receipt-card${entry.amountEdit ? " amount-edited" : ""}` }, selection,
     h("button", { class: "receipt-card-open", type: "button", onclick: open },
@@ -331,7 +331,7 @@ export function mobileReceiptCard(entry, { open, selection, branch, statusDetail
         h("strong", { class: "mono" }, money(entry.amount, entry.currency))),
       amountEditNote(entry),
       h("span", { class: "receipt-card-meta" }, details),
-      h("span", { class: "receipt-card-status" }, statusChip(entry.status), resubmittedBadge(entry), statusDetail, icon("chevron"))),
+      showStatus ? h("span", { class: "receipt-card-status" }, statusChip(entry.status), resubmittedBadge(entry), statusDetail, icon("chevron")) : null),
     below ? h("div", { class: "receipt-card-extra" }, below) : null);
 }
 
