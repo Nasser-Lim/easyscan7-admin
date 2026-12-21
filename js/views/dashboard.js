@@ -1,9 +1,9 @@
-import { api } from "../api.js?v=5999ba0";
-import { branchFlag, branchIcon } from "../branchicons.js?v=5999ba0";
-import { limitBar, s } from "../charts.js?v=5999ba0";
-import { getPeriod, isDateRange, periodControls, savedDateRange } from "../period.js?v=5999ba0";
-import { ACCOUNTS, BRANCH, correspondentName, clear, errorText, h, icon, money, spinner } from "../ui.js?v=5999ba0";
-import { pageHeader } from "./shell.js?v=5999ba0";
+import { api } from "../api.js?v=6ee4364";
+import { branchFlag, branchIcon } from "../branchicons.js?v=6ee4364";
+import { limitBar, s } from "../charts.js?v=6ee4364";
+import { getPeriod, isDateRange, periodCaption, periodControls, savedDateRange } from "../period.js?v=6ee4364";
+import { ACCOUNTS, BRANCH, correspondentName, clear, errorText, h, icon, money, spinner } from "../ui.js?v=6ee4364";
+import { pageHeader } from "./shell.js?v=6ee4364";
 
 export const LIVE_BRANCHES = Object.keys(BRANCH);
 const colors = { 경상비: "#235db9", 취재비: "#087f79", 차량유지비: "#8860be" };
@@ -20,20 +20,21 @@ function draw(el, period) {
     help: "경상비는 지국 공용, 취재비와 차량유지비는 개인별로 집계합니다. 법인카드 사용분은 제외하며 타 통화 환산액은 참고용입니다.",
     actions: [periodControls(period, next => draw(el, next), { all: false }),
       h("button", { class: "btn btn-ghost", type: "button", onclick: () => draw(el, period) }, icon("refresh"), h("span", {}, "새로고침"))],
-  }), h("h2", { class: "hq-heading" }, "지국별 사용 현황"), grid);
+  }), h("div", { class: "hq-heading" },
+    h("h2", {}, "지국별 사용 현황"),
+    h("div", { class: "hq-legend" }, isDateRange(period) ? "사용 비중" : "한도 미설정 시 사용 비중",
+      ACCOUNTS.map(acc => h("span", {}, dot(acc), acc)))), grid);
 
   for (const id of LIVE_BRANCHES) {
-    const body = h("div");
-    const badge = h("span", { class: "hq-badge" });
-    grid.append(h("section", { class: "card hq-branch" },
-      h("header", {}, branchFlag(id), h("h3", {}, BRANCH[id] + "지국"), badge), body));
+    const body = h("div", { class: "card hq-branch" });
+    grid.append(body);
     async function load() {
       clear(body).append(h("div", { class: "card-loading" }, spinner()));
       try {
         const data = await api.get(`/limits/dashboard?branch=${id}&period=${encodeURIComponent(period)}`);
-        clear(body).append(usageView(id, data, isDateRange(period), badge));
+        clear(body).append(usageView(id, data, period));
       } catch (e) {
-        clear(body).append(h("div", { class: "card-error" }, errorText(e),
+        clear(body).append(h("div", { class: "card-error" }, BRANCH[id] + "지국 · ", errorText(e),
           h("button", { class: "btn btn-ghost", onclick: load }, icon("refresh"), "다시 시도")));
       }
     }
@@ -41,7 +42,19 @@ function draw(el, period) {
   }
 }
 
-function usageView(id, { currency, groups }, range, badge) {
+function portrait(cid, photos) {
+  const name = correspondentName(cid) || "담당자 미지정";
+  const avatar = h("span", { class: "hq-avatar", "aria-hidden": "true" }, name.slice(-2));
+  if (photos[cid]) avatar.append(h("img", { alt: "", referrerpolicy: "no-referrer",
+    onerror: e => e.target.remove(), src: photos[cid] }));
+  return avatar;
+}
+
+function usageView(id, { currency, groups, photos = {} }, period) {
+  const range = isDateRange(period);
+  const badge = h("span", { class: "hq-badge" });
+  const title = BRANCH[id] + "지국";
+  const people = Object.keys(groups).filter(cid => correspondentName(cid));
   const rows = Object.entries(groups).flatMap(([cid, accounts]) =>
     Object.entries(accounts).map(([account, v]) => ({ ...v, account, cid })));
   const sum = (key, items = rows) => items.reduce((n, row) => n + row[key], 0);
@@ -58,29 +71,52 @@ function usageView(id, { currency, groups }, range, badge) {
   const capped = rows.filter(r => r.limit > 0);
   const cap = sum("limit", capped);
   const ratio = cap ? sum("used", capped) / cap : 0;
-  return h("div", {},
-    h("div", { class: "hq-summary" },
-      composition(segments, total, sum("count")),
-      h("div", {}, h("div", { class: "hq-caption" }, "사용 합계 · ", currency,
-        over ? h("b", { class: "text-bad" }, `한도 초과 ${over}건`) : null),
-        h("strong", {}, amount(total)),
-        cap ? h("div", { class: "hq-caption" },
-          configured === rows.length ? "한도 사용률" : "한도 설정분 사용률", " ", percent(ratio),
-          " · 한도 ", amount(cap)) : h("div", { class: "hq-caption" }, "계정별 사용 비중")),
-      branchIcon(id)),
-    cap ? limitBar(100 * ratio) : null,
-    h("div", { class: "hq-key" }, segments.map(({ account, used }) =>
-      h("div", {}, h("span", {}, dot(account), account), h("b", {}, amount(used)),
-        h("span", {}, total ? percent(used / total) : "—")))),
-    h("details", { class: "hq-details" },
-      h("summary", {}, icon("user"), "공용 · 특파원별 상세", icon("chevron")),
-      Object.entries(groups).map(([cid, accounts]) =>
-      h("div", { class: "hq-owner" },
-        h("h4", {}, icon(cid === "shared" ? "home" : "user"),
-          cid === "shared" ? "지국 공용" : correspondentName(cid) || "담당자 미지정"),
-        Object.entries(accounts).map(([acc, v]) => usageRow(acc, v, total, amount, range))))),
-    skipped ? h("p", { class: "card-error" }, `환율 미확인 ${skipped}건은 사용액에서 제외`) : null,
-  );
+  const open = () => {
+    const controller = new AbortController();
+    const dialog = h("dialog", { class: "hq-modal", "aria-labelledby": "hq-title",
+      onclose: () => dialog.remove(), onclick: e => { if (e.target === dialog) dialog.close(); } },
+      h("div", {},
+        h("header", {}, branchFlag(id), h("h2", { id: "hq-title" }, title),
+          h("span", { class: "hq-caption" }, periodCaption(period)),
+          h("button", { class: "icon-btn", type: "button", "aria-label": "닫기", onclick: () => dialog.close() }, "×")),
+        h("div", { class: "hq-summary" },
+          composition(segments, total, sum("count")),
+          h("div", {}, h("div", { class: "hq-caption" }, "사용 합계 · ", currency,
+            over ? h("b", { class: "text-bad" }, `한도 초과 ${over}건`) : null),
+            h("strong", {}, amount(total)),
+            cap ? h("div", { class: "hq-caption" },
+              configured === rows.length ? "한도 사용률" : "한도 설정분 사용률", " ", percent(ratio),
+              " · 한도 ", amount(cap)) : h("div", { class: "hq-caption" }, "계정별 사용 비중")),
+          branchIcon(id)),
+        cap ? limitBar(100 * ratio) : null,
+        h("div", { class: "hq-key" }, segments.map(({ account, used }) =>
+          h("div", {}, h("span", {}, dot(account), account), h("b", {}, amount(used)),
+            h("span", {}, total ? percent(used / total) : "—")))),
+
+        Object.entries(groups).map(([cid, accounts]) =>
+          h("div", { class: "hq-owner" },
+            h("h4", {}, cid === "shared" ? icon("home") : portrait(cid, photos),
+              cid === "shared" ? "지국 공용" : correspondentName(cid) || "담당자 미지정"),
+            Object.entries(accounts).map(([acc, v]) => usageRow(acc, v, total, amount, range)))),
+        skipped ? h("p", { class: "card-error" }, `환율 미확인 ${skipped}건은 사용액에서 제외`) : null,
+      ));
+    document.body.append(dialog);
+    dialog.showModal();
+    window.addEventListener("hashchange", () => dialog.close(), { once: true, signal: controller.signal });
+    dialog.addEventListener("close", () => controller.abort(), { once: true });
+  };
+  return h("button", { type: "button", class: "hq-tile", "aria-haspopup": "dialog", onclick: open },
+    h("span", { class: "hq-title" }, branchFlag(id), title, icon("chevron")),
+    h("span", { class: "hq-total" }, amount(total)),
+    h("span", { class: "hq-people" }, people.map(cid =>
+      h("span", {}, portrait(cid, photos), correspondentName(cid)))),
+    h("span", { class: "hq-status" }, badge,
+      h("b", { class: over ? "text-bad" : "" }, over ? "초과 " + over + "건" : cap ? percent(ratio) : sum("count") + "건")),
+    cap ? limitBar(100 * ratio) : h("span", { class: "hq-mix", "aria-hidden": "true" },
+      segments.map(({ account, used }) => h("span", { style: {
+        backgroundColor: colors[account], width: (total ? used / total * 100 : 0) + "%",
+      } }))),
+    skipped ? h("small", { class: "text-bad" }, "환율 미확인 ", skipped, "건") : null);
 }
 
 const percent = ratio => (ratio * 100).toLocaleString("ko-KR", { maximumFractionDigits: 1 }) + "%";
