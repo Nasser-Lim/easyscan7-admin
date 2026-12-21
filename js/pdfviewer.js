@@ -1,5 +1,5 @@
-import { h, icon, spinner } from "./ui.js?v=c4bdeff";
-import { centerAmount, outline, textAmount } from "./amountmark.js?v=c4bdeff";
+import { h, icon, spinner } from "./ui.js?v=7e03d05";
+import { centerAmount, outline, textAmount } from "./amountmark.js?v=7e03d05";
 
 // PDF.js는 같은 사이트의 정적 파일로만 로드한다. 원본과 렌더링은 브라우저 안에서 처리한다.
 let engine;

@@ -1,17 +1,38 @@
 // 도움말 — 결재 흐름, 역할별 안내, 자주 묻는 질문, 현재 AI 적격 정책.
-import { api } from "../api.js?v=c4bdeff";
-import { ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL, ROLE, chip, clear, dateTime, displayTeamName, h, icon, spinner, policyVer } from "../ui.js?v=c4bdeff";
-import { BUILD, VERSION } from "../version.js?v=c4bdeff";
-import { pageHeader } from "./shell.js?v=c4bdeff";
+import { api } from "../api.js?v=7e03d05";
+import { ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL, ROLE, chip, clear, dateTime, displayTeamName, h, icon, spinner, policyVer } from "../ui.js?v=7e03d05";
+import { BUILD, VERSION } from "../version.js?v=7e03d05";
+import { pageHeader } from "./shell.js?v=7e03d05";
 
-const MY_TASK = {
-  staff: "원본 확인 → 적요 작성 → 제출",
-  imc: "원본·AI 판정 확인 → 필요 시 금액 정정 → 적격 / 비적격 분류",
-  intl_head: "비적격 사유 확인 → 승인 / 불승인",
-  division_head: "비적격 사유 확인 → 승인 / 불승인",
-  finance: "증빙 조회 · 금액 정정 · 한도·환율 · AI 정책",
-  admin: "계정·권한 · AI 사용량 · 운영 설정",
+const decision = {
+  tasks: [["receipt", "증빙 확인"], ["search", "비적격 사유 검토"], ["check", "승인·불승인 결정"]],
+  link: ["inbox", "결재함"],
 };
+const MY_TASK = {
+  staff: { tasks: [["receipt", "원본·금액 확인"], ["edit", "적요 작성"], ["send", "증빙 제출"]], link: ["entries", "증빙 조회"] },
+  imc: { tasks: [["shield", "원본·AI 판정 확인"], ["edit", "필요시 금액 정정"], ["list", "적격 여부 분류"]], link: ["inbox", "결재함"] },
+  intl_head: decision,
+  division_head: decision,
+  finance: { tasks: [["edit", "증빙 확인·정정"], ["sliders", "한도·환율 설정"], ["shield", "AI 정책 관리"]], link: ["settle", "정산 출력"] },
+  admin: { tasks: [["user", "지국 관리"], ["sliders", "한도·정산 설정"], ["shield", "AI 정책 관리"]], link: ["bureau", "지국 관리"] },
+  master: { tasks: [["user", "계정 관리"], ["shield", "권한 설정"], ["layers", "AI 사용량 확인"]], link: ["master", "통합관리"] },
+};
+
+function roleGuide(me) {
+  const role = me.role === "admin" && me.master ? "master" : me.role;
+  const guide = MY_TASK[role];
+  if (!guide) return null;
+  const [route, label] = guide.link;
+  const sequence = ["staff", "imc", "intl_head", "division_head"].includes(role);
+  return h("section", { class: "help-role", "aria-label": "내 역할" },
+    h("div", { class: "role-identity" },
+      h("span", { class: "role-id", "aria-hidden": "true" }, icon("user")),
+      h("div", {}, h("h2", {}, "내 역할"), h("strong", {}, role === "master" ? "통합관리 마스터" : ROLE[role]))),
+    h(sequence ? "ol" : "ul", { class: "role-tasks" }, guide.tasks.map(([symbol, text], i) =>
+      h("li", {}, sequence && i ? icon("chevron", "ic task-next") : null,
+        h("span", {}, icon(symbol)), text))),
+    h("a", { class: "role-link", href: "#/" + route }, label, icon("chevron")));
+}
 
 const FAQ = [
   ["AI 1차 적격 검증은 무엇인가요?", "보도BIZ팀과 재무팀이 계정(취재비·경상비·차량유지비)별로 정한 '이런 경우 비적격' 기준을 AI 가 먼저 적용합니다. 증빙을 올리면 바로 판정해 위반이면 '검토 필요'로 알려 주고, 제출할 때 다시 판정해 위반이면 결재선에 올리지 않고 자동 반려합니다. 사람이 모든 영수증의 기준 위반 여부를 일일이 보지 않아도 되도록, AI 판정과 근거가 증빙과 결재 이력에 남습니다."],
@@ -36,38 +57,40 @@ const FAQ = [
 ];
 
 function diagram(role) {
-  const step = (key, symbol, label, hint) => h("div", {
-    class: "route-step" + (key === role || (key === "intl_head" && role === "division_head") ? " mine" : ""),
-  }, h("span", {}, icon(symbol)), h("div", {}, h("strong", {}, label), h("small", {}, hint)));
+  const mine = role === "division_head" ? "intl_head" : role;
+  const step = (key, symbol, label, hint) => h("div", { class: "route-step" + (key === mine ? " mine" : "") },
+    h("span", {}, icon(symbol)), h("div", {},
+      h("strong", {}, label, key === mine ? h("em", {}, "내 담당") : null), h("small", {}, hint)));
   const result = (symbol, text) => h("b", {}, icon(symbol), text);
-  return h("div", {class:"route-map", "aria-label":"증빙 결재 순서"},
-    h("div", {class:"route-trunk"},
-      step("staff", "send", "① 지국 제출", "원본과 금액 확인"), icon("chevron"),
-      step("ai", "shield", "② AI 검증", "정책 위반 시 자동 반려"), icon("chevron"),
-      step("imc", "list", "③ 보도BIZ팀", "금액 확인 · 적격 분류")),
-    h("div", {class:"route-fork", "aria-hidden":"true",
-      html:'<svg viewBox="0 0 600 36" preserveAspectRatio="none"><path class="fork-desktop" d="M508 0V8Q508 16 500 16H158Q150 16 150 24V32M450 16V32" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/><path class="fork-mobile" d="M300 0V16H150V32M300 16H450V32" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M144 28L150 36 156 28M444 28L450 36 456 28" fill="currentColor"/></svg>'}),
-    h("div", {class:"route-lanes"},
-      h("section", {class:"direct"}, h("h3", {}, icon("check"), "적격"),
-        step("done","check","결재 완료","보도BIZ팀에서 종결")),
-      h("section", {class:"extra"}, h("h3", {}, icon("alert"), "비적격 · 한도 초과"),
-        step("intl_head","user","국제부장 전결","보도본부장도 처리 가능"),
-        h("div", {}, result("check","승인 · 완료"), result("x","불승인 · 지급 제외")))),
-    h("div", {class:"route-notes"},
-      step("return","return","반려 → 보완 후 재제출","AI 반려 시 소명 가능"),
-      step("other","file","비결재 실비 → 보관","원본 확인 후 정산에 반영"),
-      step("finance","print","재무팀 → ERP","전표 결재는 ERP에서 진행")));
+  return h("div", { class: "route-map" },
+    h("div", { class: "route-trunk" },
+      step("staff", "send", "지국 제출", "원본·금액 확인 후 제출"), icon("chevron"),
+      step("ai", "shield", "AI 정책 검증", "정책 위반 시 자동 반려"), icon("chevron"),
+      step("imc", "list", "보도BIZ팀", "금액 확인 후 적격 여부 분류")),
+    h("div", { class: "route-fork", "aria-hidden": "true" }, h("i"), h("i")),
+    h("div", { class: "route-lanes" },
+      h("section", { class: "direct" },
+        h("h3", {}, icon("check"), "적격"),
+        h("strong", {}, "보도BIZ팀에서 결재 완료"),
+        result("file", "정산 출력에 포함")),
+      h("section", { class: "extra" + (mine === "intl_head" ? " mine" : "") },
+        h("h3", {}, icon("alert"), "비적격 · 한도 초과", mine === "intl_head" ? h("em", {}, "내 담당") : null),
+        h("strong", {}, "국제부장 전결", h("small", {}, "보도본부장도 처리 가능")),
+        h("div", {}, result("check", "승인 시 완료"), result("x", "불승인 시 지급 제외")))),
+    h("div", { class: "route-notes" },
+      step("return", "return", "반려 시 보완 후 재제출", "AI 반려 시 소명 가능"),
+      step("other", "file", "비결재 실비", "결재 없이 보관 후 정산"),
+      step("finance", "print", "재무팀", "전표 결재는 ERP에서 진행")));
 }
 
 export function renderHelp(el, { me }) {
   el.append(
     pageHeader({ title: "도움말" }),
     h("div", { class: "help-sections" },
+      roleGuide(me),
       h("section", { class: "card help-overview", "aria-labelledby": "help-flow-title" },
         h("h2", { class: "help-title", id: "help-flow-title" }, "결재 흐름"),
-        diagram(me.role),
-        MY_TASK[me.role] ? h("div", { class: "help-role" }, icon("user"),
-          h("div", {}, h("h3", {}, "내 역할", h("span", {}, ROLE[me.role] || me.role)), h("p", {}, MY_TASK[me.role]))) : null),
+        diagram(me.role)),
       h("section", { class: "card help-faq", "aria-labelledby": "help-faq-title" },
         h("h2", { class: "help-title", id: "help-faq-title" }, "자주 묻는 질문"),
         h("div", { class: "faq" }, FAQ.map(([q, a]) => h("details", { class: "faq-item" },

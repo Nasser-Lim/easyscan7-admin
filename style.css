@@ -1051,11 +1051,7 @@ select.input { padding-right: 28px; }
 .help-flow-step.is-mine .help-step-icon { color: #fff; background: var(--sbs-blue); border-color: var(--sbs-blue); }
 .help-flow-step b, .help-flow-step small { display: block; }
 .help-flow-step small { margin-top: 1px; color: var(--text-3); font-size: 11.5px; }
-.help-role { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--sbs-sky-50); }
-.help-role > .ic { width: 17px; height: 17px; margin-top: 2px; flex: none; color: var(--sbs-blue); }
-.help-role h3 { display: flex; gap: 4px 10px; align-items: baseline; flex-wrap: wrap; font-size: 13px; }
-.help-role h3 span { color: var(--sbs-blue); font-size: 12px; font-weight: 650; }
-.help-role p { margin-top: 3px; color: var(--text-2); line-height: 1.6; word-break: keep-all; }
+
 .help-disclosure > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 45px; list-style: none; cursor: pointer; font-weight: 700; }
 .help-disclosure > summary::-webkit-details-marker { display: none; }
 .help-disclosure > summary > span { display: inline-flex; align-items: center; gap: 8px; }
@@ -1752,43 +1748,87 @@ select.input { padding-right: 28px; }
 .fn-done .fn-dot { color: var(--ok); border-color: var(--ok); background: var(--ok-50); }
 .fn-label { font-size: 12px; }
 .fn-note { font-size: 11px; min-height: 17px; }
-/* 결재 경로 */
-.route-map {container-type:inline-size; margin:18px 0; color:#163555; word-break:keep-all}
-.route-trunk,.route-lanes,.route-notes {display:grid; gap:12px}
-.route-trunk {grid-template-columns:1fr 20px 1fr 20px 1fr; align-items:stretch}
-.route-trunk>.ic {align-self:center; color:#6386a6}
-.route-step {display:flex; align-items:center; gap:12px; padding:16px; background:white; border:1px solid #d6e2ee; border-radius:14px}
-.route-step>span {display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:13px; color:#155497; background:#eaf3ff}
-.route-step .ic {width:22px;height:22px}
-.route-step strong,.route-step small {display:block}
-.route-step strong {font-size:17px;font-weight:800}
-.route-step small {font-size:14px;color:#49617b;margin-top:3px}
-.route-step.mine {background:#103e69;color:#fff;border-color:#103e69}
-.route-step.mine small {color:#ddedff}
-.route-step.mine>span {background:#99ebdd;color:#103e69}
-.route-fork svg {display:block;width:100%;height:36px;color:#7996b4}
-.route-lanes {grid-template-columns:1fr 1fr}
-.route-lanes section {padding:14px;border-radius:16px;background:#e8f7f2;color:#00634f}
-.route-lanes .extra {background:#fff3dd;color:#894704}
-.route-lanes h3,.route-lanes b,.route-lanes .extra>div:last-child {display:flex;align-items:center;gap:7px}
-.route-lanes h3 {font-size:16px;margin-bottom:10px}
-.route-lanes .route-step {border:none}
-.direct .route-step>span {background:#dcf6e9;color:#00634f}
-.route-lanes .extra>div:last-child {flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:14px;color:#00634f}
-.route-lanes b+b {color:#a52935}
-.route-notes {margin-top:16px;grid-template-columns:repeat(3,1fr)}
-.route-notes .route-step {padding:12px;gap:9px}
-.route-notes strong {font-size:15px}
-.route-notes .route-step:first-child>span {background:#ffedf1;color:#ae2442}
-@container (max-width: 800px) {
- .route-trunk,.route-notes {grid-template-columns:1fr;gap:5px}
- .route-trunk>.ic {justify-self:center;transform:rotate(90deg)}
- .route-step {padding:11px}
- .route-lanes {gap:8px}
- .route-lanes section {padding:9px}
- .route-lanes .route-step {flex-direction:column;align-items:flex-start;gap:6px}
- .route-lanes :is(h3,strong) {font-size:15px}
- .route-lanes :is(small,b) {font-size:13px}
+/* 도움말 — 담당 업무와 결재 경로 */
+.help-sections { container-type: inline-size; gap: 16px; }
+.help-role {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 22px;
+  padding: 22px 26px; color: white; background: linear-gradient(110deg,#102e50,#124c73);
+  border-radius: var(--radius); box-shadow: var(--shadow-1); word-break: keep-all;
+}
+.role-identity, .role-link, .role-tasks li { display: flex; align-items: center; gap: 10px; }
+.role-identity h2 { font-size: 13px; color: #99e9de; }
+.role-identity strong { font-size: 19px; }
+.role-id {
+  display: grid; place-items: center; position: relative; width: 38px; height: 44px;
+  background: #a3f1e3; color: #103e60; border-radius: 9px; padding-top: 4px;
+}
+.role-id::before { content: ""; position: absolute; top: 6px; width: 13px; height: 3px; background: currentColor; border-radius: 4px; }
+.role-id .ic { width: 23px; height: 23px; }
+.role-tasks { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); list-style: none; padding: 0; margin: 0; border-left: 1px solid #ffffff35; }
+.role-tasks li { position: relative; justify-content: center; font-size: 16px; font-weight: 650; }
+.role-tasks li > span:not(.ic) { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 50%; background: #ffffff17; color: #a3f1e3; }
+.role-tasks span .ic { width: 20px; height: 20px; }
+.task-next { position: absolute; left: -9px; color: #91b8d3; }
+.role-link { padding: 9px 13px; border-radius: 9px; color: #113c62; background: white; font-size: 14px; font-weight: 750; }
+.role-link:hover, .role-link:focus-visible { background: #adf7ec; }
+.help-overview { padding-bottom: 18px; }
+.route-map { margin-top: 16px; color: #163555; word-break: keep-all; }
+.route-trunk,.route-lanes,.route-notes { display: grid; gap: 12px; }
+.route-trunk { grid-template-columns: 1fr 20px 1fr 20px 1fr; }
+.route-trunk > .ic { place-self: center; color: #6386a6; }
+.route-step { display: flex; align-items: center; gap: 12px; padding: 16px; border: 1px solid #d6e2ee; border-radius: 13px; }
+.route-step > span { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 12px; color: #155497; background: #eaf3ff; }
+.route-step .ic { width: 22px; height: 22px; }
+.route-map strong,.route-lanes h3,.route-lanes b,.route-lanes .extra > div { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.route-map strong { font-size: 17px; }
+.route-map small { display: block; font-size: 14px; font-weight: 520; color: #49617b; margin-top: 3px; }
+.route-map .mine { box-shadow: inset 0 0 0 2px #2469b6; }
+.route-step.mine { border-color: transparent; background: #f4f9ff; }
+.route-step.mine > span, .route-map em { background: #1759a9; color: white; }
+.route-map em { font-style: normal; font-size: 12px; border-radius: 6px; padding: 2px 7px; }
+.route-fork { position: relative; height: 36px; color: #7996b4; }
+.route-fork::before, .route-fork::after, .route-fork i { content: ""; position: absolute; }
+.route-fork::before { left: calc(25% - 3px); right: calc(16.6667% - 14.67px); top: 0; height: 16px; border: solid currentColor; border-width: 0 2px 2px 0; border-radius: 0 0 9px; }
+.route-fork i { top: 16px; bottom: 3px; left: calc(25% - 4px); width: 2px; background: currentColor; }
+.route-fork i + i { left: calc(75% + 2px); }
+.route-fork i::after { content: ""; position: absolute; bottom: -3px; left: -5px; border: 6px solid transparent; border-top: 7px solid currentColor; border-bottom: none; }
+.route-lanes { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.route-lanes section { display: grid; gap: 8px; padding: 16px 20px; border-radius: 13px; background: #eaf8f4; }
+.route-lanes .extra { background: #fff6e5; }
+.route-lanes h3, .route-lanes b { font-size: 14px; color: #076553; }
+.extra h3 { color: #894704; }
+.route-lanes small { margin: 0; }
+.route-lanes .extra > div { column-gap: 18px; }
+.route-lanes b + b { color: #a52935; }
+.route-notes { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); grid-template-columns: repeat(3,1fr); }
+.route-notes .route-step { padding: 6px; border: 0; }
+.route-notes strong { font-size: 15px; }
+.route-notes .route-step:first-child > span { background: #ffedf1; color: #ae2442; }
+@container (max-width: 1020px) {
+  .help-role { grid-template-columns: 1fr auto; gap: 14px; padding: 16px; }
+  .role-tasks { grid-column: 1/-1; grid-row: 2; border: 0; padding-top: 14px; border-top: 1px solid #ffffff35; }
+  .route-step { padding: 12px; gap: 8px; }
+}
+@container (max-width: 820px) {
+  .route-trunk,.route-notes { grid-template-columns: 1fr; gap: 4px; }
+  .route-trunk > .ic { transform: rotate(90deg); }
+  .route-fork::before { right: calc(25% - 3px); border-right: 0; border-radius: 0; }
+  .route-fork::after { left: calc(50% - 1px); height: 16px; width: 2px; background: currentColor; }
+  .route-lanes section { padding: 12px; align-content: start; }
+  .route-lanes strong { font-size: 16px; }
+  .role-tasks li { flex-direction: column; text-align: center; gap: 6px; font-size: 14px; padding-inline: 6px; }
+  .task-next { top: 10px; }
+}
+@container (max-width: 520px) {
+  .role-identity strong { font-size: 16px; }
+  .role-link { padding: 8px; gap: 3px; font-size: 13px; }
+  .role-id { display: none; }
+  .route-lanes { grid-template-columns: 1fr; gap: 8px; }
+  .route-fork { height: 24px; }
+  .route-fork::before,.route-fork::after,.route-fork i + i { display: none; }
+  .route-fork i { left: calc(50% - 1px); top: 0; }
+  .route-map small { font-size: 13px; }
+  .route-notes { margin-top: 10px; padding-top: 8px; }
 }
 /* 정산 작업대 — 공용/개인 구분, 출력 상태, 원본 확인에 집중한다. */
 :root {
@@ -1935,11 +1975,6 @@ select.input { padding-right: 28px; }
 }
 
 /* 관리웹 가독성 및 실비 명세 */
-.fork-mobile {display:none}
-@container (max-width:800px) {
-  .fork-desktop {display:none}
-  .fork-mobile {display:block}
-}
 body :is(.nav-link,.table td,.input,.btn,.cell-main,.faq-item summary,.ef-name strong) {font-size:15px;font-weight:630}
 body :is(.nav-link.active,.cell-main,strong,b,.btn-primary,.field-label) {font-weight:740}
 body .table thead th,body :is(.chip,.cell-sub,.field-label,.field-hint,.small,.section-label,.ef-meta,.ef-name small,.ef-basis,.ef-components,.btn-sm,.ef-raw summary) {font-size:13px;font-weight:630}
