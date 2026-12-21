@@ -1,98 +1,120 @@
-// 본사 홈 — 시범 지국의 증빙 및 한도 현황.
-import { api } from "../api.js?v=dece503";
-import { branchFlag, branchIcon } from "../branchicons.js?v=dece503";
-import { compact, gauge, limitBar, toneOfPct } from "../charts.js?v=dece503";
-import { getPeriod, isDateRange, periodCaption, periodControls, savedDateRange } from "../period.js?v=dece503";
-import { ACCOUNTS, BRANCH, branchCorrespondents, clear, errorText, h, icon, money, spinner } from "../ui.js?v=dece503";
-import { pageHeader } from "./shell.js?v=dece503";
+import { api } from "../api.js?v=5999ba0";
+import { branchFlag, branchIcon } from "../branchicons.js?v=5999ba0";
+import { limitBar, s } from "../charts.js?v=5999ba0";
+import { getPeriod, isDateRange, periodControls, savedDateRange } from "../period.js?v=5999ba0";
+import { ACCOUNTS, BRANCH, correspondentName, clear, errorText, h, icon, money, spinner } from "../ui.js?v=5999ba0";
+import { pageHeader } from "./shell.js?v=5999ba0";
 
 export const LIVE_BRANCHES = Object.keys(BRANCH);
-
-const ACC_CLS = { 취재비: "seg-a", 경상비: "seg-b", 차량유지비: "seg-c" };
+const colors = { 경상비: "#235db9", 취재비: "#087f79", 차량유지비: "#8860be" };
 
 export function renderDashboard(el) {
   draw(el, savedDateRange() || getPeriod());
 }
 
-function draw(el, quarter) {
+function draw(el, period) {
   clear(el);
-  const again = () => draw(el, quarter);
-  // 지국마다 묶고, 그 안에 특파원 카드 — 한도는 특파원마다 따로 적용된다(2026-12-04)
-  const groups = LIVE_BRANCHES.map((id) => {
-    const roster = branchCorrespondents(id);
-    const people = [{id: "shared", name: "지국 공용"}, ...roster];
-    const grid = h("div", { class: "branch-grid" }, h("div", { class: "card-loading" }, spinner()));
-    const section = h("section", { class: "branch-group", "aria-labelledby": `home-branch-${id}` },
-      h("h2", { class: "branch-group-head branch-name", id: `home-branch-${id}` }, branchFlag(id), `${BRANCH[id]}지국`,
-        h("span", { class: "muted" }, `공용 · 특파원 ${roster.length}명`)),
-      grid);
-    return { id, people, grid, section };
-  });
-  el.append(
-    pageHeader({
-      crumbs: ["본사"],
-      title: "홈",
-      help: "경상비는 지국 공용, 취재비·차량유지비는 개인별 한도입니다. 법인카드 사용분은 미포함된 참고 현황입니다.",
-      actions: [periodControls(quarter, (next) => draw(el, next), { all: false }), h("button", { class: "btn btn-ghost", type: "button", onclick: again }, icon("refresh"), h("span", {}, "새로고침"))],
-    }),
-    ...groups.map((g) => g.section),
-  );
+  const grid = h("div", { class: "hq-grid" });
+  el.append(pageHeader({
+    crumbs: ["본사"], title: "홈",
+    help: "경상비는 지국 공용, 취재비와 차량유지비는 개인별로 집계합니다. 법인카드 사용분은 제외하며 타 통화 환산액은 참고용입니다.",
+    actions: [periodControls(period, next => draw(el, next), { all: false }),
+      h("button", { class: "btn btn-ghost", type: "button", onclick: () => draw(el, period) }, icon("refresh"), h("span", {}, "새로고침"))],
+  }), h("h2", { class: "hq-heading" }, "지국별 사용 현황"), grid);
 
-  for (const g of groups) {
-    Promise.all(g.people.map(async ({ id: cid, name: person }) => {
+  for (const id of LIVE_BRANCHES) {
+    const body = h("div");
+    const badge = h("span", { class: "hq-badge" });
+    grid.append(h("section", { class: "card hq-branch" },
+      h("header", {}, branchFlag(id), h("h3", {}, BRANCH[id] + "지국"), badge), body));
+    async function load() {
+      clear(body).append(h("div", { class: "card-loading" }, spinner()));
       try {
-        const u = await api.get(`/limits?period=${encodeURIComponent(quarter)}&branch=${g.id}&correspondent=${cid}`);
-        return { id: g.id, name: BRANCH[g.id], person, shared: cid === "shared", range: u.unit === "range", currency: u.currency, accounts: u.accounts || {} };
+        const data = await api.get(`/limits/dashboard?branch=${id}&period=${encodeURIComponent(period)}`);
+        clear(body).append(usageView(id, data, isDateRange(period), badge));
       } catch (e) {
-        return { id: g.id, name: BRANCH[g.id], person, error: errorText(e) };
+        clear(body).append(h("div", { class: "card-error" }, errorText(e),
+          h("button", { class: "btn btn-ghost", onclick: load }, icon("refresh"), "다시 시도")));
       }
-    })).then((cards) => clear(g.grid).append(...cards.map(branchCard)));
+    }
+    load();
   }
 }
 
-function branchCard(b) {
-  const head = h("div", { class: "card-head bc-head" },
-    h("div", { class: "bc-title" }, h("span", { class: "bc-icon" }, branchIcon(b.id)),
-      h("div", {}, h("h3", { class: "card-title branch-name" }, b.shared ? "지국 공용" : `${b.person} 특파원`),
-        h("div", { class: "bc-sub" }, `${b.name}지국 · ${b.currency || "USD"}`))));
-  if (b.error) return h("section", { class: "card branch-card" }, head, h("p", { class: "card-error" }, b.error));
-
-  if (b.range) {
-    return h("section", { class: "card branch-card" }, head,
-      h("ul", { class: "lb-list range-usage" }, ACCOUNTS.filter((a) => b.shared ? a === "경상비" : a !== "경상비").map((account) => {
-        const usage = b.accounts[account] || {};
-        return h("li", { class: "lb-head" }, h("span", {}, account),
-          h("strong", { class: "num" }, money(usage.used || 0, b.currency)));
-      })));
-  }
-  const rows = ACCOUNTS.filter((a) => b.shared ? a === "경상비" : a !== "경상비").map((acc) => [acc, b.accounts[acc]]).filter(([, v]) => v && v.limit > 0);
-  const used = rows.reduce((a, [, v]) => a + (Number(v.used) || 0), 0);
-  const limit = rows.reduce((a, [, v]) => a + (Number(v.limit) || 0), 0);
-  const pct = limit > 0 ? (used / limit) * 100 : 0;
-  return h(
-    "section",
-    { class: "card branch-card" },
-    head,
-    limit > 0
-      ? h(
-          "div",
-          { class: "bc-body" },
-          h("div", { class: "bc-gauge" }, gauge(pct), h("div", { class: "bc-sum" }, h("b", {}, money(used, b.currency)), h("span", {}, ` / ${money(limit, b.currency)}`))),
-          h(
-            "ul",
-            { class: "lb-list" },
-            rows.map(([acc, v]) => {
-              const p = (v.used / v.limit) * 100;
-              return h(
-                "li",
-                {},
-                h("div", { class: "lb-head" }, h("span", { class: "lb-name" }, h("i", { class: `dot ${ACC_CLS[acc] || "seg-d"}` }), acc), h("span", { class: `lb-pct tone-text-${toneOfPct(p)}` }, `${p.toFixed(0)}%`)),
-                limitBar(p),
-                h("div", { class: "lb-foot" }, h("span", {}, `${compact(v.used, b.currency)} / ${compact(v.limit, b.currency)}`), v.ineligible > 0 ? h("span", { class: "text-bad" }, `비적격 ${compact(v.ineligible, b.currency)}`) : h("span", { class: "muted" }, `${v.count}건`)),
-              );
-            }),
-          ),
-        )
-      : h("p", { class: "card-pad muted small" }, "설정된 분기 한도가 없습니다."),
+function usageView(id, { currency, groups }, range, badge) {
+  const rows = Object.entries(groups).flatMap(([cid, accounts]) =>
+    Object.entries(accounts).map(([account, v]) => ({ ...v, account, cid })));
+  const sum = (key, items = rows) => items.reduce((n, row) => n + row[key], 0);
+  const total = sum("used");
+  const amount = n => money(n, currency);
+  const configured = rows.filter(r => r.limit > 0).length;
+  const over = rows.filter(r => r.limit > 0 && r.used > r.limit).length;
+  badge.textContent = range ? "기간 사용액" : !configured ? "한도 미설정" : configured === rows.length ? "한도 설정" : "일부 한도 설정";
+  badge.classList.toggle("configured", !!configured);
+  const segments = ACCOUNTS.map(account => ({
+    account, used: sum("used", rows.filter(r => r.account === account)),
+  }));
+  const skipped = sum("fxSkipped");
+  const capped = rows.filter(r => r.limit > 0);
+  const cap = sum("limit", capped);
+  const ratio = cap ? sum("used", capped) / cap : 0;
+  return h("div", {},
+    h("div", { class: "hq-summary" },
+      composition(segments, total, sum("count")),
+      h("div", {}, h("div", { class: "hq-caption" }, "사용 합계 · ", currency,
+        over ? h("b", { class: "text-bad" }, `한도 초과 ${over}건`) : null),
+        h("strong", {}, amount(total)),
+        cap ? h("div", { class: "hq-caption" },
+          configured === rows.length ? "한도 사용률" : "한도 설정분 사용률", " ", percent(ratio),
+          " · 한도 ", amount(cap)) : h("div", { class: "hq-caption" }, "계정별 사용 비중")),
+      branchIcon(id)),
+    cap ? limitBar(100 * ratio) : null,
+    h("div", { class: "hq-key" }, segments.map(({ account, used }) =>
+      h("div", {}, h("span", {}, dot(account), account), h("b", {}, amount(used)),
+        h("span", {}, total ? percent(used / total) : "—")))),
+    h("details", { class: "hq-details" },
+      h("summary", {}, icon("user"), "공용 · 특파원별 상세", icon("chevron")),
+      Object.entries(groups).map(([cid, accounts]) =>
+      h("div", { class: "hq-owner" },
+        h("h4", {}, icon(cid === "shared" ? "home" : "user"),
+          cid === "shared" ? "지국 공용" : correspondentName(cid) || "담당자 미지정"),
+        Object.entries(accounts).map(([acc, v]) => usageRow(acc, v, total, amount, range))))),
+    skipped ? h("p", { class: "card-error" }, `환율 미확인 ${skipped}건은 사용액에서 제외`) : null,
   );
+}
+
+const percent = ratio => (ratio * 100).toLocaleString("ko-KR", { maximumFractionDigits: 1 }) + "%";
+const dot = acc => h("i", { style: { backgroundColor: colors[acc] } });
+
+function composition(segments, total, count) {
+  const circle = { cx: 50, cy: 50, r: 42, fill: "none", "stroke-width": 11, pathLength: 100 };
+  const svg = s("svg", { viewBox: "0 0 100 100", "aria-hidden": "true" },
+    s("circle", { ...circle, stroke: "#dce5ef" }));
+  let offset = 0;
+  for (const { account, used } of segments) {
+    if (!used) continue;
+    const share = used / total * 100;
+    svg.append(s("circle", { ...circle, stroke: colors[account], transform: "rotate(-90 50 50)",
+      "stroke-dasharray": `${share} 100`, "stroke-dashoffset": -offset }));
+    offset += share;
+  }
+  return h("div", { class: "hq-ring" }, svg, h("b", {}, count + "건"));
+}
+
+function usageRow(acc, v, total, amount, range) {
+  const limited = v.limit > 0;
+  const diff = limited ? Math.round((v.limit - v.used) * 100) / 100 : 0;
+  const share = total ? v.used / total : 0;
+  return h("div", { class: "hq-row" },
+    h("div", { class: "hq-line" }, h("span", {}, dot(acc), acc, h("small", {}, v.count + "건")),
+      h("b", {}, amount(v.used)), limited ? h("small", {}, "/ ", amount(v.limit)) : null),
+    limited ? limitBar(100 * v.used / v.limit) :
+      h("div", { class: "hq-share", "aria-hidden": "true" },
+        h("span", { style: { width: share * 100 + "%", backgroundColor: colors[acc] } })),
+    h("div", { class: "hq-meta" + (diff < 0 ? " text-bad" : "") },
+      limited ? [h("b", {}, "사용률 ", percent(v.used / v.limit)),
+        h("span", {}, diff < 0 ? "초과 " : "잔여 ", amount(Math.abs(diff)))] :
+        [h("span", {}, range ? "기간 내 사용" : "한도 미설정"),
+          h("span", {}, total ? "지국 내 비중 " + percent(share) : "사용액 없음")],
+      v.ineligible > 0 ? h("span", { class: "text-bad" }, "비적격 ", amount(v.ineligible)) : null));
 }
