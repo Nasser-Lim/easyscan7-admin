@@ -1,17 +1,17 @@
-import { coverageCard } from "./coverage.js?v=d3ef37f";
+import { coverageCard } from "./coverage.js?v=c4bdeff";
 // 증빙 업로드 — PDF·스크린샷 여러 개를 한 번에 올리면 AI 가 증빙으로 나눈다(POST /intake).
 // 적용 분기를 직접 고르거나 사용일로 자동 결정한다. 업로드 진행·처리 결과 보관은 uploadjob.js 가 맡는다.
 import {
   accountSelect, bytes, chip, clear, currentQuarter, errorText, field, h, icon, isCoreAccount, money, noticeParts, sharedAccount,
   quarterLabel, select, statusChip, tip, toast, branchCorrespondents,
-} from "../ui.js?v=d3ef37f";
-import { fileGroups, fileHeading } from "../evidencefile.js?v=d3ef37f";
-import { aiGateMark } from "../aigate.js?v=d3ef37f";
-import { api } from "../api.js?v=d3ef37f";
-import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=d3ef37f";
-import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=d3ef37f";
-import { limitsCard } from "./limits.js?v=d3ef37f";
-import { pageHeader } from "./shell.js?v=d3ef37f";
+} from "../ui.js?v=c4bdeff";
+import { fileGroups, fileHeading } from "../evidencefile.js?v=c4bdeff";
+import { aiGateMark } from "../aigate.js?v=c4bdeff";
+import { api } from "../api.js?v=c4bdeff";
+import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=c4bdeff";
+import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=c4bdeff";
+import { limitsCard } from "./limits.js?v=c4bdeff";
+import { pageHeader } from "./shell.js?v=c4bdeff";
 
 const MAX_FILES = 50;
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -30,13 +30,13 @@ export function renderUpload(el, { me, go }) {
   const submit = h("button", { class: "btn btn-primary btn-lg", type: "button", disabled: true }, icon("upload"), uploadLabel);
   const scopeBadge = h("div", { class: "upload-scope" });
   const summary = h("div", { class: "upload-summary muted" });
-  const queueSlot = h("div", { class: "stack" });
-  const coverageSlot = h("div", { class:"coverage-slot" });
+  const queueSlot = h("div", { class: "stack upload-queue" });
+  const coverageSlot = h("div", { class: "upload-checks" });
   const limitsSlot = h("div", {});
   function refreshLimits() {
     const quarter = appliedQuarter.value === "auto" ? currentQuarter() : appliedQuarter.value;
     limitsSlot.replaceChildren(limitsCard(quarter));
-    coverageSlot.replaceChildren(coverageCard(quarter, {person:person?.value}) || "");
+    coverageSlot.replaceChildren(coverageCard(quarter, { person: person?.value }));
   }
   appliedQuarter.addEventListener("change", refreshLimits);
   // 특파원 계정이 아닌 예전 지국 공용 계정(특파원이 여러 명인 지국)은 누구의 증빙인지 고른다 — 정산이 특파원별이라서
@@ -172,35 +172,22 @@ export function renderUpload(el, { me, go }) {
       title: "증빙 업로드",
       help: "비결재 증빙은 판독 후 자동 보관됩니다. 검토가 필요한 건은 처리 결과에서 확인하세요.",
     }),
-    h(
-      "div",
-      { class: "grid-main" },
-      h(
-        "div",
-        { class: "stack" },
-        h(
-          "section",
-          { class: "card" },
+    h("div", { class: "upload-layout" },
+      h("div", { class: "upload-workspace" },
+        h("section", { class: "card upload-options" },
           h("div", { class: "card-head" }, h("div", { class: "card-title with-symbol" }, icon("sliders"), "정산 구분"), scopeBadge),
-          h("div", { class: "form-row" },
+          h("div", { class: "stack" },
             field(h("span", {}, "증빙 유형", tip("같은 유형의 파일을 한 번에 올려 주세요. 급여조정표는 참고 자료로 보관됩니다.")), account),
             person ? field(h("span", {}, "특파원", tip("개인 비용은 특파원을 고르세요. 지국 공용 비용은 자동으로 공용 정산에 모입니다.")), person) : null,
             field(h("span", {}, "적용 분기", tip("직접 고른 분기는 이번 업로드에서 새로 등록되는 증빙에 적용됩니다. 자동으로 두면 각 영수증의 사용일을 따릅니다.")), appliedQuarter)),
-        ),
-        h(
-          "section",
-          { class: "card" },
+          tipsCard()),
+        h("section", { class: "card upload-files" },
           h("div", { class: "card-head" }, h("div", { class: "card-title with-symbol" }, icon("receipt"), "증빙 파일")),
-          drop,
-          input,
-          list,
-          h("div", { class: "upload-foot" }, summary, submit),
-        ),
-        queueSlot,
-      ),
-      h("div", { class: "stack" }, limitsSlot, tipsCard()),
-    ),
-    coverageSlot,
+          drop, input, list,
+          h("div", { class: "upload-foot" }, summary, submit))),
+      limitsSlot,
+      coverageSlot,
+      queueSlot),
   );
   paint();
   paintQueue();
@@ -211,7 +198,7 @@ function tipsCard() {
   const example = (left, right, stacked, end) => h("div", {class: "ef-example"},
     h("div", {}, h("span", {class:"ef-stack"}, icon("file"), stacked ? icon("file") : null), left),
     icon("chevron"), h("div", {}, icon(end), right));
-  return h("section", {class: "card ef-guide"},
+  return h("div", {class: "ef-guide"},
     example("결재 대상", "영수증별 단건", true, "list"),
     example("비결재 실비", "계정별 묶음", false, "sum"));
 }

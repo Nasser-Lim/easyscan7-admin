@@ -1,5 +1,5 @@
-import { api } from "../api.js?v=d3ef37f";
-import { h, icon, money, quarterLabel } from "../ui.js?v=d3ef37f";
+import { api } from "../api.js?v=c4bdeff";
+import { h, icon, money, quarterLabel } from "../ui.js?v=c4bdeff";
 
 function exceptions(audit) {
   if (!audit) return null;
@@ -23,25 +23,29 @@ function exceptions(audit) {
 }
 
 export function coverageView(data, account) {
-  const groups = data.groups.filter(g => !account || g.account === account);
+  // 한도 사용률은 한도 카드에서만 표시한다. 여기에는 대조 결과와 경고만 남긴다.
+  const groups = (data.groups || []).filter(g => (!account || g.account === account)
+    && (g.audit || g.unknown || (g.count && g.shortfall > 0)));
   if (!groups.length) return null;
-  return h("section", {class:"card cov-panel"},
-    h("div", {class:"card-head"}, h("div", {class:"card-title with-symbol"}, icon("receipt"), "증빙 충족률"),
-      h("span", {class:"card-meta"}, quarterLabel(data.period))),
-    h("div", {class:"cov-grid"}, groups.map(g => {
-      const pct = g.percent;
-      const warn = g.shortfall > 0 || g.unknown || (g.audit && (g.audit.missing.length || g.audit.review.length || g.audit.checks.length));
-      return h("article", {class:"cov-tile" + (warn ? " cov-warn" : "")},
-        h("div", {class:"cov-row"}, h("strong", {}, g.account, " · ", g.person),
-          h("b", {}, pct == null ? "기준 미설정" : pct + "%")),
-        h("progress", {max:100, value:Math.min(100, pct || 0), "aria-label":g.account + " 증빙 충족률"}),
-        h("div", {class:"cov-row cov-meta"}, h("span", {}, g.count, "건 · ", money(g.amount, data.currency)),
-          g.target ? h("span", {}, g.basis, " ", money(g.target, data.currency)) : null),
-        g.unknown ? h("b", {}, "금액·환율 미확인 ", g.unknown, "건 제외") : null,
-        g.shortfall ? h("b", {}, "증빙 부족 ", money(g.shortfall, data.currency)) : null,
-        exceptions(g.audit));
-    })),
-    h("div", {class:"cov-meta"}, "작성 중 포함 · 내역서는 합산 제외 · 부족해도 제출과 결재가 가능합니다."));
+  const missing = groups.reduce((n, g) => n + (g.audit?.missing.length || 0), 0);
+  const review = groups.reduce((n, g) => n + (g.audit?.review.length || 0), 0);
+  const labels = [
+    missing && `누락 후보 ${missing}건`,
+    review && `대조 확인 ${review}건`,
+    groups.some(g => g.audit?.checks.length) && "합계 확인",
+    groups.some(g => g.unknown) && "금액·환율 확인",
+    groups.some(g => g.shortfall > 0) && "증빙 부족",
+  ].filter(Boolean);
+  return h("details", { class: "cov-panel" },
+    h("summary", {}, icon("receipt"), "증빙 대조", h("span", { class: "cov-meta" }, quarterLabel(data.period)),
+      labels.length ? h("b", {}, labels.join(" · ")) : "대조 완료",
+      icon("chevron", "ic cov-toggle")),
+    groups.map(g => h("div", { class: "cov-item" },
+      h("strong", {}, g.account, " · ", g.person),
+      g.unknown ? h("span", {}, "금액·환율 미확인 ", g.unknown, "건 제외") : null,
+      g.shortfall > 0 ? h("span", {}, g.basis, " 대비 증빙 부족 ", money(g.shortfall, data.currency)) : null,
+      exceptions(g.audit))),
+    h("div", { class: "cov-meta" }, "작성 중인 증빙도 포함합니다. 증빙이 부족해도 제출과 결재가 가능합니다."));
 }
 
 export function coverageCard(period, {branch, person, account} = {}) {
@@ -53,6 +57,6 @@ export function coverageCard(period, {branch, person, account} = {}) {
   api.get(`/settlements/${period}/coverage?${query}`).then(data => {
     const card = coverageView(data, account);
     if (card) slot.append(card);
-  }).catch(() => slot.append(h("small", {class:"muted"}, "증빙 충족률 조회 실패 · 제출 및 결재 가능")));
+  }).catch(() => slot.append(h("small", {class:"muted"}, "증빙 대조 결과를 불러오지 못했습니다. 제출과 결재는 가능합니다.")));
   return slot;
 }

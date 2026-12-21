@@ -1,15 +1,15 @@
-import { coverageCard } from "./coverage.js?v=d3ef37f";
+import { coverageCard } from "./coverage.js?v=c4bdeff";
 // 정산 출력 — 정산 기간(월/분기)의 정산 대상 증빙으로 재무팀 정산 양식(엑셀)과 증빙 묶음 PDF 를 내려받는다.
 // 지국 담당자용 정산 요청서와 본사 정산내역서를 내려받는다.
 //   · 결재 대상(취재비·경상비·차량유지비): 최종 결재 완료분 → 세부내역 시트
 //   · 기타 계정: 보관(제출 완료)분 → 정산서 시트에 계정별 합계
-import { s } from "../charts.js?v=d3ef37f";
-import { api } from "../api.js?v=d3ef37f";
-import { branchFlag } from "../branchicons.js?v=d3ef37f";
-import { getPeriod, periodCaption, periodControls, savedDateRange } from "../period.js?v=d3ef37f";
+import { s } from "../charts.js?v=c4bdeff";
+import { api } from "../api.js?v=c4bdeff";
+import { branchFlag } from "../branchicons.js?v=c4bdeff";
+import { getPeriod, periodCaption, periodControls, savedDateRange } from "../period.js?v=c4bdeff";
 import { BRANCH, NON_REVIEW_ACCOUNT_LABEL, OTHER_ACCOUNTS, clear, errorText, field, h, icon,
-  money, newYorkOtherAccounts, select, spinner, toast, visibleCorrespondents } from "../ui.js?v=d3ef37f";
-import { pageHeader } from "./shell.js?v=d3ef37f";
+  money, newYorkOtherAccounts, select, spinner, toast, visibleCorrespondents } from "../ui.js?v=c4bdeff";
+import { pageHeader } from "./shell.js?v=c4bdeff";
 
 const ACCOUNT_ORDER = ["취재비", "경상비", "차량유지비"];
 const SHEET = { 취재비: "취재비", 경상비: "지국경상비", 차량유지비: "차량유지비" };

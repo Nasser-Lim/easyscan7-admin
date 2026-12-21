@@ -1,25 +1,24 @@
-// 한도 현황 카드 — 계정별 사용액·한도·사용률을 원장(ledger) 표로. 기간은 정산 방식에 따라 월 또는 분기(월 한도 = 분기 ÷ 3).
-import { api } from "../api.js?v=d3ef37f";
-import { fxStrip, loadFx } from "../fx.js?v=d3ef37f";
-import { CORP_CARD_NOTE, clear, h, icon, money, sharedAccount, spinner, tip } from "../ui.js?v=d3ef37f";
-import { isDateRange, periodCaption } from "../period.js?v=d3ef37f";
+// 홈과 증빙 업로드에서 같은 반응형 한도 카드를 사용한다.
+import { api } from "../api.js?v=c4bdeff";
+import { fxStrip, loadFx } from "../fx.js?v=c4bdeff";
+import { CORP_CARD_NOTE, clear, h, icon, money, sharedAccount, spinner, tip } from "../ui.js?v=c4bdeff";
+import { isDateRange, periodCaption } from "../period.js?v=c4bdeff";
 
-export function limitsCard(period, { overview = false } = {}) {
+export function limitsCard(period) {
   const monthly = /^\d{4}-\d{2}$/.test(period);
-  const body = h("div", { class: overview ? "budget-body" : "card-body-flush" }, h("div", { class: "card-loading" }, spinner(true)));
+  const body = h("div", { class: "budget-body" }, h("div", { class: "card-loading" }, spinner(true)));
   const fxBar = fxStrip();
   fxBar.node.classList.add("fx-strip-card");
   const card = h(
     "section",
-    { class: overview ? "card budget-overview" : "card" },
+    { class: "card budget-overview" },
     h("div", { class: "card-head" }, h("div", { class: "card-title" }, isDateRange(period) ? "기간 사용액" : `${monthly ? "월" : "분기"} 한도 현황`,
       tip(isDateRange(period) ? "사용일로 합산한 증빙의 금액입니다." : `한도 초과분은 비적격으로 처리합니다.${monthly ? "\n월 한도 = 분기 한도 ÷ 3" : ""}\n${CORP_CARD_NOTE}`)),
       h("div", { class: "card-meta" }, periodCaption(period)),
-      overview ? fxBar.node : null),
-    overview ? null : fxBar.node,
+      fxBar.node),
     body,
   );
-  load(body, period, fxBar, overview);
+  load(body, period, fxBar);
   return card;
 }
 
@@ -49,7 +48,7 @@ function budgetItem(label, data, currency, range, total = false) {
       data.ineligible > 0 ? h("b", { class: "text-bad" }, `비적격 ${money(data.ineligible, currency)}`) : null));
 }
 
-async function load(body, period, fxBar, overview) {
+async function load(body, period, fxBar) {
   try {
     const [u, fx] = await Promise.all([api.get(`/limits?period=${encodeURIComponent(period)}`), loadFx()]);
     clear(body);
@@ -68,50 +67,10 @@ async function load(body, period, fxBar, overview) {
     const limit = sum("limit");
     const inel = sum("ineligible");
     const note = h("p", { class: "limit-note" }, icon("info"), h("span", {}, CORP_CARD_NOTE));
-    if (overview) {
-      const totals = { used, limit, ineligible: inel, count: sum("count"), fxCount: sum("fxCount") };
-      body.append(h("ul", { class: "budget-grid", "aria-label": range ? "계정별 사용액" : "계정별 사용액과 한도" },
-        rows.map(([acc, data]) => budgetItem(acc, data, cur, range)),
-        rows.length > 1 ? budgetItem("합계", totals, cur, range, true) : null), note);
-      return;
-    }
-    body.append(
-      h(
-        "table",
-        { class: "table ledger" },
-        h("thead", {}, h("tr", {}, h("th", {}, "계정"), h("th", { class: "num" }, "사용액"),
-          range ? null : [h("th", { class: "num" }, "한도"), h("th", { class: "num col-usage" }, "사용률")])),
-        h(
-          "tbody",
-          {},
-          rows.map(([acc, s]) =>
-            h(
-              "tr",
-              {},
-              h("td", {}, h("div", { class: "cell-main" }, acc, sharedAccount(acc) ? h("span", {class: "scope-inline", title: "지국 공용 한도"}, icon("home"), "공용") : null), h("div", { class: "cell-sub limit-count" }, `${s.count}건`, s.fxCount ? ` · 지역 외 ${s.fxCount}건` : "")),
-              h("td", { class: "num" }, money(s.used, cur), s.ineligible > 0 ? h("div", { class: "cell-sub text-bad" }, `비적격 ${money(s.ineligible, cur)}`) : null),
-              range ? null : [h("td", { class: "num muted" }, money(s.limit, cur)),
-                h("td", { class: "num col-usage" }, usage(pctOf(s.used, s.limit)))],
-            ),
-          ),
-        ),
-        rows.length > 1
-          ? h(
-              "tfoot",
-              {},
-              h(
-                "tr",
-                { class: "tr-total" },
-                h("td", {}, "합계"),
-                h("td", { class: "num" }, money(used, cur), inel > 0 ? h("div", { class: "cell-sub text-bad" }, `비적격 ${money(inel, cur)}`) : null),
-                range ? null : [h("td", { class: "num" }, money(limit, cur)),
-                  h("td", { class: "num col-usage" }, usage(pctOf(used, limit)))],
-              ),
-            )
-          : null,
-      ),
-      note,
-    );
+    const totals = { used, limit, ineligible: inel, count: sum("count"), fxCount: sum("fxCount") };
+    body.append(h("ul", { class: "budget-grid", "aria-label": range ? "계정별 사용액" : "계정별 사용액과 한도" },
+      rows.map(([acc, data]) => budgetItem(acc, data, cur, range)),
+      rows.length > 1 ? budgetItem("합계", totals, cur, range, true) : null), note);
   } catch {
     clear(body);
     body.append(h("p", { class: "card-pad muted small" }, "한도 정보를 불러오지 못했습니다."));
