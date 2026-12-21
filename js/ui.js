@@ -493,3 +493,34 @@ export function errorText(e) {
   if (!e) return "알 수 없는 오류";
   return displayTeamName(e.detail?.message || e.message || e);
 }
+
+// 한 대화상자에서 진행 상태를 결과로 교체해 요청 사이에 목록이 활성화되지 않도록 한다.
+export function bulkProgressDialog(total, title, symbol) {
+  const count = h("strong", {}, "0");
+  const dialog = h("dialog", { class: "submission-dialog", "aria-labelledby": "submission-title" },
+    h("div", { class: "submission-icon spinning", "aria-hidden": "true" }, icon(symbol)),
+    h("h2", { id: "submission-title" }, title),
+    h("p", { role: "status", "aria-atomic": "true" }, count, ` / ${total}건 처리`));
+  const preventDismiss = event => event.preventDefault();
+  dialog.addEventListener("cancel", preventDismiss);
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
+  return {
+    update(processed) { count.textContent = String(processed); },
+    finish({ heading, summary, failed, guidance }) {
+      const attention = failed.length || guidance;
+      const counts = failed.length ? [...summary, `실패 ${failed.length}건`] : summary;
+      const close = h("button", { class: "btn btn-primary", type: "button", onclick: () => dialog.close() }, "확인");
+      dialog.replaceChildren(
+        h("div", { class: "submission-icon " + (attention ? "attention" : "success") }, icon(attention ? "alert" : "check")),
+        h("h2", { id: "submission-title" }, heading),
+        h("p", { class: "submission-summary" }, counts.join(" · ")),
+        guidance ? h("p", {}, guidance) : "",
+        ...(failed.length ? [h("ul", {}, failed.map(reason => h("li", {}, reason)))] : []),
+        close);
+      dialog.removeEventListener("cancel", preventDismiss);
+      close.focus({ preventScroll: true });
+    },
+  };
+}

@@ -1,8 +1,8 @@
 // 내 계정 — 역할·지국·계정 종류. 지국 담당자 외 역할은 메뉴가 준비 중임을 안내한다.
-import { api } from "../api.js?v=b3c9b57";
-import { ACCT, BRANCH, ROLE, errorText, h } from "../ui.js?v=b3c9b57";
-import { motionControl } from "../motion.js?v=b3c9b57";
-import { pageHeader } from "./shell.js?v=b3c9b57";
+import { api } from "../api.js?v=dece503";
+import { ACCT, BRANCH, ROLE, errorText, h } from "../ui.js?v=dece503";
+import { motionControl } from "../motion.js?v=dece503";
+import { pageHeader } from "./shell.js?v=dece503";
 
 const PERMS = {
   staff: ["자기 지국 증빙 업로드(관리웹·촬영앱)", "자기 지국 증빙 조회·수정·제출·제출 취소·삭제", "분기 한도 현황 조회", "정산 출력(자기 지국)"],

@@ -1,8 +1,8 @@
 // 홈과 증빙 업로드에서 같은 반응형 한도 카드를 사용한다.
-import { api } from "../api.js?v=b3c9b57";
-import { fxStrip, loadFx } from "../fx.js?v=b3c9b57";
-import { CORP_CARD_NOTE, clear, h, icon, money, sharedAccount, spinner, tip } from "../ui.js?v=b3c9b57";
-import { isDateRange, periodCaption } from "../period.js?v=b3c9b57";
+import { api } from "../api.js?v=dece503";
+import { fxStrip, loadFx } from "../fx.js?v=dece503";
+import { CORP_CARD_NOTE, clear, h, icon, money, sharedAccount, spinner, tip } from "../ui.js?v=dece503";
+import { isDateRange, periodCaption } from "../period.js?v=dece503";
 
 export function limitsCard(period) {
   const monthly = /^\d{4}-\d{2}$/.test(period);

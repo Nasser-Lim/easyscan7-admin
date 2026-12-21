@@ -1,16 +1,16 @@
 // 결재함 — 내 역할이 처리할 단계의 증빙(전 지국). 건별 또는 선택한 여러 건을 결재한다.
-import { api } from "../api.js?v=b3c9b57";
+import { api } from "../api.js?v=dece503";
 import {
   BRANCH, ELIGIBILITY, personText, REVIEW_OUTCOME, ROLE, amountEditNote, chip, clear, confirmDialog, dateText, dateTime, displayTeamName, empty, errorText, h, icon, metricTile, mobileDisclosure, mobileReceiptCard, money,
-  promptDialog, quarterLabel, resubmittedBadge, select, sharedEntry, spinner, statusChip, toast,
-} from "../ui.js?v=b3c9b57";
-import { isPeriodOf, periodOfEntry, periodControls, savedDateRange, unitName } from "../period.js?v=b3c9b57";
-import { aiGateMark } from "../aigate.js?v=b3c9b57";
-import { compactFlow } from "../flow.js?v=b3c9b57";
-import { createPager } from "../pager.js?v=b3c9b57";
-import { openDrawer, personCell } from "./entries.js?v=b3c9b57";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=b3c9b57";
-import { pageHeader, setNavBadge } from "./shell.js?v=b3c9b57";
+  bulkProgressDialog, promptDialog, quarterLabel, resubmittedBadge, select, sharedEntry, spinner, statusChip,
+} from "../ui.js?v=dece503";
+import { isPeriodOf, periodOfEntry, periodControls, savedDateRange, unitName } from "../period.js?v=dece503";
+import { aiGateMark } from "../aigate.js?v=dece503";
+import { compactFlow } from "../flow.js?v=dece503";
+import { createPager } from "../pager.js?v=dece503";
+import { openDrawer, personCell } from "./entries.js?v=dece503";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=dece503";
+import { pageHeader, setNavBadge } from "./shell.js?v=dece503";
 
 const ROLE_GUIDE = {
   imc: "제출된 증빙을 원본과 대조해 적격 / 비적격으로 분류합니다. 적격은 바로 결재 완료되고, 비적격(사유 필수)은 국제부장 전결로 올라갑니다.",
@@ -283,6 +283,21 @@ export function renderInbox(el, { me }) {
     );
   }
 
+  function finishReview(progress, label, done, failed) {
+    const summary = [`${label} ${done}건`];
+    const errors = failed.map(({ entry, error }) => `${entry.merchantKo || entry.merchant || entry.id} · ${error}`);
+    progress.finish({
+      heading: !done ? `${label} 실패` : failed.length ? "일부 처리 실패" : `${label} 완료`,
+      summary, failed: errors,
+    });
+    if (failed.length) {
+      result.hidden = false;
+      clear(result).append(h("details", { open: true },
+        h("summary", {}, `${label} ${done}건 · 실패 ${failed.length}건`),
+        h("ul", { class: "reason-list" }, errors.map(message => h("li", {}, message)))));
+    }
+  }
+
   async function bulkReview(picked, action) {
     if (reviewing) return;
     reviewing = true;
@@ -314,6 +329,7 @@ export function renderInbox(el, { me }) {
       result.hidden = true;
       const failed = [];
       const succeeded = [];
+      const progress = bulkProgressDialog(picked.length, `${action.label} 처리 중`, action.icon);
       for (const e of picked) {
         try {
           await api.post(`/entries/${encodeURIComponent(e.id)}/review`, {
@@ -324,21 +340,11 @@ export function renderInbox(el, { me }) {
         } catch (ex) {
           failed.push({ entry: e, error: errorText(ex) });
         }
+        progress.update(succeeded.length + failed.length);
       }
-      const done = picked.length - failed.length;
+      finishReview(progress, action.label, succeeded.length, failed);
       await load({ keepSelection: true });
       showUndo(succeeded, action);
-      if (failed.length) {
-        const summary = `${done}건 처리 · ${failed.length}건 실패`;
-        result.hidden = false;
-        clear(result).append(h("details", { open: true },
-          h("summary", {}, summary),
-          h("ul", { class: "reason-list" }, failed.map(({ entry, error }) =>
-            h("li", {}, h("b", {}, entry.merchantKo || entry.merchant || entry.id), ` · ${error}`)))));
-        toast(summary, done ? "warn" : "bad");
-      } else {
-        toast(`${done}건 ${action.label} 완료`, "ok");
-      }
     } finally {
       reviewing = false;
       paintBulk();
@@ -360,23 +366,19 @@ export function renderInbox(el, { me }) {
       if (!ok) return;
       btn.disabled = true;
       const failed = [];
+      const progress = bulkProgressDialog(done.length, "결재 취소 처리 중", "refresh");
+      let processed = 0;
       for (const e of done) {
         try {
           await api.post(`/entries/${encodeURIComponent(e.id)}/cancel-review`, { comment: "일괄 결재 취소" });
         } catch (ex) {
           failed.push({ entry: e, error: errorText(ex) });
         }
+        progress.update(++processed);
       }
       undo.hidden = true;
+      finishReview(progress, "결재 취소", done.length - failed.length, failed);
       await load({ keepSelection: true });
-      if (failed.length) {
-        result.hidden = false;
-        clear(result).append(h("details", { open: true },
-          h("summary", {}, `${done.length - failed.length}건 취소 · ${failed.length}건 실패`),
-          h("ul", { class: "reason-list" }, failed.map(({ entry, error }) =>
-            h("li", {}, h("b", {}, entry.merchantKo || entry.merchant || entry.id), ` · ${error}`)))));
-        toast(`${failed.length}건은 취소하지 못했습니다`, "warn");
-      } else toast(`${done.length}건 결재를 취소했습니다`, "ok");
     });
     undo.replaceChildren(h("span", {}, `${done.length}건 ${action.label} 완료. 잘못 처리했다면 바로 되돌릴 수 있습니다.`), btn);
   }
