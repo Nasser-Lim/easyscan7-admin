@@ -1,8 +1,8 @@
 // 한도 현황 카드 — 계정별 사용액·한도·사용률을 원장(ledger) 표로. 기간은 정산 방식에 따라 월 또는 분기(월 한도 = 분기 ÷ 3).
-import { api } from "../api.js?v=5d2b6b0";
-import { fxStrip, loadFx } from "../fx.js?v=5d2b6b0";
-import { CORP_CARD_NOTE, clear, h, icon, money, sharedAccount, spinner, tip } from "../ui.js?v=5d2b6b0";
-import { isDateRange, periodCaption } from "../period.js?v=5d2b6b0";
+import { api } from "../api.js?v=d3ef37f";
+import { fxStrip, loadFx } from "../fx.js?v=d3ef37f";
+import { CORP_CARD_NOTE, clear, h, icon, money, sharedAccount, spinner, tip } from "../ui.js?v=d3ef37f";
+import { isDateRange, periodCaption } from "../period.js?v=d3ef37f";
 
 export function limitsCard(period, { overview = false } = {}) {
   const monthly = /^\d{4}-\d{2}$/.test(period);

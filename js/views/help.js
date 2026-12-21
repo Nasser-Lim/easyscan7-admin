@@ -1,8 +1,8 @@
 // 도움말 — 결재 흐름, 역할별 안내, 자주 묻는 질문, 현재 AI 적격 정책.
-import { api } from "../api.js?v=5d2b6b0";
-import { ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL, ROLE, chip, clear, dateTime, displayTeamName, h, icon, spinner, policyVer } from "../ui.js?v=5d2b6b0";
-import { BUILD, VERSION } from "../version.js?v=5d2b6b0";
-import { pageHeader } from "./shell.js?v=5d2b6b0";
+import { api } from "../api.js?v=d3ef37f";
+import { ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL, ROLE, chip, clear, dateTime, displayTeamName, h, icon, spinner, policyVer } from "../ui.js?v=d3ef37f";
+import { BUILD, VERSION } from "../version.js?v=d3ef37f";
+import { pageHeader } from "./shell.js?v=d3ef37f";
 
 const MY_TASK = {
   staff: "원본 확인 → 적요 작성 → 제출",

@@ -1,16 +1,17 @@
+import { coverageCard } from "./coverage.js?v=d3ef37f";
 // 증빙 업로드 — PDF·스크린샷 여러 개를 한 번에 올리면 AI 가 증빙으로 나눈다(POST /intake).
 // 적용 분기를 직접 고르거나 사용일로 자동 결정한다. 업로드 진행·처리 결과 보관은 uploadjob.js 가 맡는다.
 import {
   accountSelect, bytes, chip, clear, currentQuarter, errorText, field, h, icon, isCoreAccount, money, noticeParts, sharedAccount,
   quarterLabel, select, statusChip, tip, toast, branchCorrespondents,
-} from "../ui.js?v=5d2b6b0";
-import { fileGroups, fileHeading } from "../evidencefile.js?v=5d2b6b0";
-import { aiGateMark } from "../aigate.js?v=5d2b6b0";
-import { api } from "../api.js?v=5d2b6b0";
-import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=5d2b6b0";
-import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=5d2b6b0";
-import { limitsCard } from "./limits.js?v=5d2b6b0";
-import { pageHeader } from "./shell.js?v=5d2b6b0";
+} from "../ui.js?v=d3ef37f";
+import { fileGroups, fileHeading } from "../evidencefile.js?v=d3ef37f";
+import { aiGateMark } from "../aigate.js?v=d3ef37f";
+import { api } from "../api.js?v=d3ef37f";
+import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=d3ef37f";
+import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=d3ef37f";
+import { limitsCard } from "./limits.js?v=d3ef37f";
+import { pageHeader } from "./shell.js?v=d3ef37f";
 
 const MAX_FILES = 50;
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -30,16 +31,18 @@ export function renderUpload(el, { me, go }) {
   const scopeBadge = h("div", { class: "upload-scope" });
   const summary = h("div", { class: "upload-summary muted" });
   const queueSlot = h("div", { class: "stack" });
+  const coverageSlot = h("div", { class:"coverage-slot" });
   const limitsSlot = h("div", {});
   function refreshLimits() {
     const quarter = appliedQuarter.value === "auto" ? currentQuarter() : appliedQuarter.value;
     limitsSlot.replaceChildren(limitsCard(quarter));
+    coverageSlot.replaceChildren(coverageCard(quarter, {person:person?.value}) || "");
   }
   appliedQuarter.addEventListener("change", refreshLimits);
   // 특파원 계정이 아닌 예전 지국 공용 계정(특파원이 여러 명인 지국)은 누구의 증빙인지 고른다 — 정산이 특파원별이라서
   const people = me.correspondentId ? [] : branchCorrespondents(me.branchId);
   const person = people.length > 1 ? select([["", "특파원 선택"], ...people.map((c) => [c.id, c.name])], "", { required: true, "aria-label": "특파원" }) : null;
-  person?.addEventListener("change", () => paint());
+  person?.addEventListener("change", () => { paint(); refreshLimits(); });
 
   const drop = h(
     "div",
@@ -197,6 +200,7 @@ export function renderUpload(el, { me, go }) {
       ),
       h("div", { class: "stack" }, limitsSlot, tipsCard()),
     ),
+    coverageSlot,
   );
   paint();
   paintQueue();
@@ -316,6 +320,10 @@ function batchView(b, go, live) {
       notes.push(note("warn", "AI 판단 보류", `${e.merchantKo || e.merchant || "증빙"}: ${g.summary || "정책 위반 여부를 판단하지 못했습니다"} — 결재자가 직접 확인합니다.`));
   }
   for (const n of r.notices) {
+    if (n.code === "REGISTER") {
+      notes.push(note("info", "세부내역서", n.message));
+      continue;
+    }
     const p = noticeParts(`${n.code}: ${n.message}`);
     notes.push(note(p.tone, p.label, p.text));
   }

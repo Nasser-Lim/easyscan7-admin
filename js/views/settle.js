@@ -1,14 +1,15 @@
+import { coverageCard } from "./coverage.js?v=d3ef37f";
 // 정산 출력 — 정산 기간(월/분기)의 정산 대상 증빙으로 재무팀 정산 양식(엑셀)과 증빙 묶음 PDF 를 내려받는다.
 // 지국 담당자용 정산 요청서와 본사 정산내역서를 내려받는다.
 //   · 결재 대상(취재비·경상비·차량유지비): 최종 결재 완료분 → 세부내역 시트
 //   · 기타 계정: 보관(제출 완료)분 → 정산서 시트에 계정별 합계
-import { s } from "../charts.js?v=5d2b6b0";
-import { api } from "../api.js?v=5d2b6b0";
-import { branchFlag } from "../branchicons.js?v=5d2b6b0";
-import { getPeriod, periodCaption, periodControls, savedDateRange } from "../period.js?v=5d2b6b0";
+import { s } from "../charts.js?v=d3ef37f";
+import { api } from "../api.js?v=d3ef37f";
+import { branchFlag } from "../branchicons.js?v=d3ef37f";
+import { getPeriod, periodCaption, periodControls, savedDateRange } from "../period.js?v=d3ef37f";
 import { BRANCH, NON_REVIEW_ACCOUNT_LABEL, OTHER_ACCOUNTS, clear, errorText, field, h, icon,
-  money, newYorkOtherAccounts, select, spinner, toast, visibleCorrespondents } from "../ui.js?v=5d2b6b0";
-import { pageHeader } from "./shell.js?v=5d2b6b0";
+  money, newYorkOtherAccounts, select, spinner, toast, visibleCorrespondents } from "../ui.js?v=d3ef37f";
+import { pageHeader } from "./shell.js?v=d3ef37f";
 
 const ACCOUNT_ORDER = ["취재비", "경상비", "차량유지비"];
 const SHEET = { 취재비: "취재비", 경상비: "지국경상비", 차량유지비: "차량유지비" };
@@ -116,7 +117,7 @@ export function renderSettle(el, { me }) {
     try {
       const data = await api.get(path);
       if (!trigger.isConnected) return;
-      const saved = await remittanceDialog(p, data, (rates) => api.put(path, { rates }));
+      const saved = await remittanceDialog(p, data, (settings) => api.put(path, settings));
       if (saved) {
         toast("송금 환율을 저장했습니다", "ok");
         if (body.isConnected) load();
@@ -158,8 +159,15 @@ export function renderSettle(el, { me }) {
       h("tbody", {}, rows));
 
     const notes = [];
+    if (isStaff && p.correspondentId && p.correspondentId !== "shared") {
+      notes.push(note("info", "공용 경상비", "상단 ‘지국 공용’에서 별도로 출력합니다."));
+    }
+    if (p.planError) notes.push(note("warn", "배분 확인", p.planError));
+    if (p.settled) notes.push(note("info", "분기 정산액",
+      [money(p.settled.cny, "CNY"), money(p.settled.usd, "USD"), money(p.settled.krw, "KRW")].join(" · ")));
     if (p.inReview) notes.push(note("info", "결재 진행 중", `${p.inReview}건 — 결재가 끝나면 포함`));
-    if (p.writing) notes.push(note("warn", "미제출", `작성중·반려 ${p.writing}건 — 제출 전이라 제외`));
+    if (p.writing) notes.push(note("warn", "정산 대기", `작성 중·반려·지급 확인 대기 ${p.writing}건`));
+    if (p.sampleExcluded) notes.push(note("info", "검수 표본", `${p.sampleExcluded}건은 정산에서 제외됩니다.`));
     if (p.financeConverted) notes.push(note("info", "송금 환율", `${p.financeConverted}건 적용`));
     const referenceConverted = p.converted - (p.financeConverted || 0);
     if (referenceConverted) notes.push(note("warn", "송금 환율 미등록", `${referenceConverted}건은 참고 환율 적용`));
@@ -185,16 +193,18 @@ export function renderSettle(el, { me }) {
         otherNames.map((name) => row(name, "", other.get(name) || NO_EVIDENCE, p.otherAccounts?.[name] || name)), NON_REVIEW_ACCOUNT_LABEL))) : null;
     const reviewed = p.rows + (p.inReview || 0) + (p.writing || 0);
     const arc = reviewed ? Math.round(p.rows / reviewed * 100) : 0;
-    const readyGraphic = s("svg", {viewBox: "0 0 44 44", class: "settle-ready-ring", role: "img", "aria-label": `출력 대상 ${p.rows}건, 결재 진행 ${p.inReview || 0}건, 미제출 ${p.writing || 0}건`},
+    const readyGraphic = s("svg", {viewBox: "0 0 44 44", class: "settle-ready-ring", role: "img", "aria-label": `출력 대상 ${p.rows}건, 결재 진행 ${p.inReview || 0}건, 정산 대기 ${p.writing || 0}건`},
       s("circle", {cx: 22, cy: 22, r: 17, class: "ready-track"}),
       s("circle", {cx: 22, cy: 22, r: 17, class: "ready-fill", pathLength: 100, "stroke-dasharray": `${arc} 100`, transform: "rotate(-90 22 22)"}));
     const accounts = h("section", { class: "settle-accounts", "aria-labelledby": "settle-accounts-heading" },
       h("div", { class: "settle-accounts-head" }, h("h3", { id: "settle-accounts-heading" }, "전체 계정"),
-        h("div", { class: "settle-accounts-total" }, readyGraphic, h("span", {}, `출력 가능 ${p.rows}건`), h("strong", { class: "mono" }, money(p.sum, cur)))),
+        h("div", { class: "settle-accounts-total" }, readyGraphic, h("span", {}, `출력 가능 ${p.rows}건`), h("strong", { class: "mono" }, p.settled ? "실사용 " + money(p.sum, cur) : money(p.sum, cur)))),
       reviewGroup,
       otherGroup);
 
+    const panel = coverageCard(p.period, {branch:p.branchId, person:p.correspondentId || "all"});
     clear(body).append(
+      ...(panel ? [panel] : []),
       h(
         "section",
         { class: "card card-flush settle-report" },
@@ -223,7 +233,52 @@ function decimalAmount(text) {
   return Number(value.replaceAll(",", ""));
 }
 
-function remittanceDialog(preview, { currency, rates }, saveRates) {
+function beijingEditor(plan) {
+  const enabled = h("input", { type: "checkbox", checked: !!plan });
+  const number = (value, step = "0.01") => h("input", { class: "input num", type: "number",
+    min: step === "any" ? "0.000001" : step, step, value, inputmode: "decimal" });
+  const monthly = ["체재비", "경상비", "취재비", "차량유지비", "사택임차료", "사무실임차료"]
+    .map((key) => [key, number(plan?.monthly?.[key])]);
+  const prior = number(plan?.priorRate, "any");
+  const current = number(plan?.currentRate, "any");
+  prior.required = current.required = true;
+  const split = number(plan?.officePriorUsd);
+  const priorSalary = h("input", { class: "input", value: plan?.priorSalary.join(", "), placeholder: "한글 이름, 쉼표로 구분" });
+  const aliases = h("textarea", { class: "input", rows: 3, placeholder: "원문 이름 = 한글 이름" },
+    Object.entries(plan?.aliases || {}).map(([key, value]) => key + " = " + value).join("\n"));
+  const fields = h("fieldset", { class: "remittance-editor" },
+    h("strong", {}, "월 규정액 · CNY"),
+    h("small", {}, "증빙이 있는 대상에 3개월분 적용 · 비워두면 실비"),
+    h("div", { class: "bj-fields" }, monthly.map(([key, input]) => field(key, input))),
+    h("strong", {}, "원화 배분 · KRW/USD"),
+    h("div", { class: "bj-fields" }, field("이전 환율", prior), field("당기 환율", current)),
+    h("small", {}, "이전 환율은 경상비·취재비·차량유지비·통신비·은행수수료에 적용합니다. 나머지는 아래 배분 외에 당기 환율로 계산합니다."),
+    field("사무실 임차료 중 이전 환율 적용액 (USD)", split),
+    field("이전 환율을 적용할 월급여 대상", priorSalary),
+    field("직원 이름 통합 · 한 줄에 한 쌍", aliases));
+  function sync() {
+    fields.hidden = fields.disabled = !enabled.checked;
+  }
+  enabled.addEventListener("change", sync);
+  sync();
+  function read() {
+    if (!enabled.checked) return null;
+    const pairs = new Map();
+    for (const line of aliases.value.split("\n").filter((x) => x.trim())) {
+      const [key, name, ...rest] = line.split("=").map((x) => x.trim());
+      if (!key || !name || rest.length || pairs.has(key)) throw new Error("직원 이름은 원문 이름 = 한글 이름 형식으로 한 번씩 입력하세요.");
+      pairs.set(key, name);
+    }
+    return { monthly: Object.fromEntries(monthly.filter(([, el]) => el.value).map(([key, el]) => [key, el.valueAsNumber])),
+      currentRate: current.valueAsNumber, priorRate: prior.valueAsNumber, officePriorUsd: split.valueAsNumber || null,
+      priorSalary: priorSalary.value.split(",").map((x) => x.trim()).filter(Boolean), aliases: Object.fromEntries(pairs) };
+  }
+  return { node: h("div", { class: "remittance-row bj-plan" },
+    h("label", { class: "strong" }, enabled, " 북경 분기 규정액 및 환율 배분 적용"), fields), read };
+}
+
+function remittanceDialog(preview, { currency, rates, beijingPlan }, saveRates) {
+  const policy = beijingPlan !== undefined ? beijingEditor(beijingPlan) : null;
   const names = new Intl.DisplayNames("ko", { type: "currency" });
   const codes = new Set([...COMMON_CURRENCIES, ...Object.keys(rates), ...(Intl.supportedValuesOf?.("currency") || [])]);
   codes.delete(currency);
@@ -237,7 +292,7 @@ function remittanceDialog(preview, { currency, rates }, saveRates) {
     if (available) addRate(available[0]).code.focus();
   } }, icon("plus"), "통화 추가");
   const noRates = h("p", { class: "muted small", hidden: true }, "등록한 송금 환율이 없습니다.");
-  const editor = h("fieldset", { class: "remittance-editor" }, list, noRates, add);
+  const editor = h("fieldset", { class: "remittance-editor" }, list, noRates, add, policy?.node);
   const cancel = h("button", { type: "button", class: "btn btn-ghost", autofocus: true, onclick: () => dialog.close() }, "취소");
   const save = h("button", { type: "submit", class: "btn btn-primary" }, "저장");
   const form = h("form", { onsubmit: submit },
@@ -315,7 +370,12 @@ function remittanceDialog(preview, { currency, rates }, saveRates) {
     save.textContent = "저장 중…";
     status.textContent = "";
     try {
-      await saveRates(Object.fromEntries(next));
+      const settings = { rates: Object.fromEntries(next) };
+      if (policy) {
+        settings.beijingPlan = policy.read();
+        if (settings.beijingPlan && !next.has("USD")) throw new Error("상대 통화에 USD를 추가하세요.");
+      }
+      await saveRates(settings);
       dialog.close("saved");
     } catch (error) {
       status.textContent = errorText(error);

@@ -1477,6 +1477,10 @@ select.input { padding-right: 28px; }
 .remittance-body > p + p { margin-top: 0; }
 .remittance-editor { display: grid; gap: 8px; min-width: 0; margin: 2px 0 0; padding: 0; border: 0; justify-items: start; }
 .remittance-rows { display: grid; gap: 7px; width: 100%; }
+.bj-plan, .bj-plan .field { width: 100%; min-width: 0; }
+.bj-plan fieldset[hidden] { display: none; }
+.bj-fields { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.bj-plan .input { width: 100%; min-width: 0; }
 .remittance-rows:empty { display: none; }
 .remittance-row { display: grid; gap: 7px; padding: 9px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
 .remittance-row-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
@@ -2122,3 +2126,24 @@ body .detail-amount .amount-value {font-size:24px}
   .viewer-photo.has-mark .viewer-photo-caption,.viewer-photo.has-mark .viewer-photo-expand {display:none}
   .viewer[data-kind="image"] .viewer-photo.has-mark .viewer-img {display:block;width:100%;height:auto}
 }
+
+/* Quarter receipt coverage is advisory and separate from approval limits. */
+.coverage-slot:empty { display:none; }
+.coverage-slot { min-width:0; grid-column:1/-1; }
+.cov-panel { container-type:inline-size; padding:14px; min-width:0; }
+.cov-panel .card-head { padding:0 0 10px; flex-wrap:wrap; }
+.cov-grid { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr)); margin:10px 0; align-items:start; }
+.cov-tile { min-width:0; padding:12px; border-radius:12px; background:#f0f9f7; border:1px solid #cae7e0; color:#15344a; --track:#097464; overflow-wrap:anywhere; }
+.cov-tile.cov-warn { background:#fff9ef; border-color:#efdabb; --track:#af560d; }
+.cov-tile b, .cov-line small:first-child { color:var(--track); }
+.cov-row, .cov-line { display:flex; justify-content:space-between; gap:4px 10px; flex-wrap:wrap; font-variant-numeric:tabular-nums; }
+.cov-tile progress { display:block; width:100%; height:8px; border:0; margin:10px 0; border-radius:5px; overflow:hidden; background:#dce5eb; accent-color:var(--track); }
+.cov-tile progress::-webkit-progress-bar { background:#dce5eb; }
+.cov-tile progress::-webkit-progress-value { background:var(--track); border-radius:5px; }
+.cov-meta, .cov-line small { color:#485f71; font-size:13px; }
+.cov-tile > b, .cov-list > strong { display:block; margin-top:6px; font-size:14px; }
+.cov-list { margin-top:8px; border-top:1px solid #18375120; font-size:14px; }
+.cov-list summary { cursor:pointer; padding:9px 0 3px; }
+.cov-line { margin-top:8px; border-radius:8px; padding:9px; background:white; }
+.cov-line span, .cov-line .muted { width:100%; }
+@container (max-width:380px) { .cov-grid { grid-template-columns:minmax(0,1fr); } }

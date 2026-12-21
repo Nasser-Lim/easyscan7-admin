@@ -59,6 +59,9 @@ export async function runIntake(files, { send, lookup, progress, checkpoint, act
     const offset = result.uploads.length;
     for (const key of ["uploads", "entries", "merged", "ignored", "skippedFiles"])
       result[key].push(...(response[key] || []));
+    for (const n of response.notices || []) {
+      if (n.code === "REGISTER") result.notices.push({...n, unit:[offset, n.unit?.[1] || 0, 0]});
+    }
     const notices = (response.notices || []).filter(pageError);
     for (const n of notices) {
       const [, page = 0, doc = 0] = n.unit || [];

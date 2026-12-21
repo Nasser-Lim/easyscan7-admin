@@ -2,9 +2,9 @@
 //  · 진행 중: 모달 프로그레스 바(파일 전송 → AI 인식 → 정리). 메뉴를 이동해도 모달과 처리는 계속된다.
 //  · 처리 결과: 업로드마다 '처리 결과' 기록으로 남는다(확인 절차 없음, 직접 지울 수 있음). 이 브라우저에 계정별로 최근 5회만 보관한다.
 // 처리 기록은 작성중·검토 필요·보관 완료 상태를 함께 보여 준다.
-import { runIntake } from "./intakequeue.js?v=5d2b6b0";
-import { api } from "./api.js?v=5d2b6b0";
-import { bytes, h, toast } from "./ui.js?v=5d2b6b0";
+import { runIntake } from "./intakequeue.js?v=d3ef37f";
+import { api } from "./api.js?v=d3ef37f";
+import { bytes, h, toast } from "./ui.js?v=d3ef37f";
 
 const KEY = "es7.upload-history";
 const MAX_QUEUE = 5;
@@ -91,7 +91,7 @@ function slim(r) {
     ignored: r.ignored || [],
     referenceFiles: (r.uploads || []).filter((upload) => upload.referenceOnly),
     // 묶음 단위 알림 중 증빙에 붙지 않는 것(인식 실패·쪽수 초과)만. 나머지는 증빙별 알림과 같다.
-    notices: (r.notices || []).filter((n) => n && typeof n === "object" && ["PAGE_FAILED", "PAGES_TRUNCATED"].includes(n.code)),
+    notices: (r.notices || []).filter((n) => n && typeof n === "object" && ["PAGE_FAILED", "PAGES_TRUNCATED", "REGISTER"].includes(n.code)),
   };
 }
 
