@@ -1,26 +1,26 @@
-import { coverageCard } from "./coverage.js?v=7e03d05";
+import { coverageCard } from "./coverage.js?v=b3c9b57";
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=7e03d05";
-import { pdfPreview } from "../pdfviewer.js?v=7e03d05";
-import { validBox, markPhoto } from "../amountmark.js?v=7e03d05";
+import { api } from "../api.js?v=b3c9b57";
+import { pdfPreview } from "../pdfviewer.js?v=b3c9b57";
+import { validBox, markPhoto } from "../amountmark.js?v=b3c9b57";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=7e03d05";
+} from "../ui.js?v=b3c9b57";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=7e03d05";
-import { aiGatePanel } from "../aigate.js?v=7e03d05";
-import { branchFlag } from "../branchicons.js?v=7e03d05";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=7e03d05";
-import { createPager } from "../pager.js?v=7e03d05";
-import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=7e03d05";
-import { sharedEntry } from "../ui.js?v=7e03d05";
-import { compactFlow, flowDiagram } from "../flow.js?v=7e03d05";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=7e03d05";
-import { refreshInboxBadge } from "./inbox.js?v=7e03d05";
-import { pageHeader } from "./shell.js?v=7e03d05";
+  savedDateRange, unitName } from "../period.js?v=b3c9b57";
+import { aiGatePanel } from "../aigate.js?v=b3c9b57";
+import { branchFlag } from "../branchicons.js?v=b3c9b57";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=b3c9b57";
+import { createPager } from "../pager.js?v=b3c9b57";
+import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=b3c9b57";
+import { sharedEntry } from "../ui.js?v=b3c9b57";
+import { compactFlow, flowDiagram } from "../flow.js?v=b3c9b57";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=b3c9b57";
+import { refreshInboxBadge } from "./inbox.js?v=b3c9b57";
+import { pageHeader } from "./shell.js?v=b3c9b57";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_GROUPS = { writing: WRITING_STATUSES, review: IN_REVIEW };
@@ -156,6 +156,7 @@ export function renderEntries(el, { me, params, query }) {
     const revision = ++loadRevision;
     clear(tableWrap).append(h("div", { class: "card-loading" }, spinner()));
     selected.clear();
+    paintBulk();
     try {
       const params = new URLSearchParams();
       if (state.period) params.set("period", state.period);
@@ -538,6 +539,7 @@ export function renderEntries(el, { me, params, query }) {
       confirm: "제출",
     });
     if (!ok) return;
+    const progress = submissionDialog(picked.length);
     let done = 0;
     let filed = 0;
     let aiReturned = 0;
@@ -551,12 +553,9 @@ export function renderEntries(el, { me, params, query }) {
       } catch (ex) {
         failed.push(`${e.merchant || e.id}: ${errorText(ex)}`);
       }
+      progress.update(done + filed + aiReturned + failed.length);
     }
-    const parts = [`${done}건 제출`];
-    if (filed) parts.push(`${filed}건 보관(실비 증빙)`);
-    if (aiReturned) parts.push(`${aiReturned}건은 AI 1차 검증에서 정책 위반으로 자동 반려(증빙을 열어 사유 확인 · 소명 후 재제출 가능)`);
-    if (failed.length) parts.push(`${failed.length}건 실패 — ${failed[0]}`);
-    toast(parts.join(" · "), failed.length ? "bad" : aiReturned ? "warn" : "ok", aiReturned || failed.length ? 7000 : undefined);
+    progress.finish({ done, filed, aiReturned, failed });
     load();
   }
 
@@ -572,6 +571,40 @@ export function renderEntries(el, { me, params, query }) {
     const detailSource = query.get("work") === "1" ? "local" : source;
     openDrawer(entryId, me, onChanged, detailSource);
   }
+}
+
+// 한 대화상자에서 진행 상태를 결과로 교체해 요청 사이에 목록이 활성화되지 않도록 한다.
+function submissionDialog(total) {
+  const count = h("strong", {}, "0");
+  const dialog = h("dialog", { class: "submission-dialog", "aria-labelledby": "submission-title" },
+    h("div", { class: "submission-icon spinning", "aria-hidden": "true" }, icon("send")),
+    h("h2", { id: "submission-title" }, "증빙을 제출하고 있습니다"),
+    h("p", { role: "status", "aria-atomic": "true" }, count, ` / ${total}건 처리`));
+  const preventDismiss = event => event.preventDefault();
+  dialog.addEventListener("cancel", preventDismiss);
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
+  return {
+    update(processed) { count.textContent = String(processed); },
+    finish({ done, filed, aiReturned, failed }) {
+      const attention = failed.length || aiReturned;
+      const summary = [`제출 ${done}건`];
+      if (filed) summary.push(`실비 보관 ${filed}건`);
+      if (aiReturned) summary.push(`자동 반려 ${aiReturned}건`);
+      if (failed.length) summary.push(`실패 ${failed.length}건`);
+      const close = h("button", { class: "btn btn-primary", type: "button", onclick: () => dialog.close() }, "확인");
+      dialog.replaceChildren(
+        h("div", { class: "submission-icon " + (attention ? "attention" : "success") }, icon(attention ? "alert" : "check")),
+        h("h2", { id: "submission-title" }, failed.length === total ? "제출하지 못했습니다" : "증빙 처리 완료"),
+        h("p", { class: "submission-summary" }, summary.join(" · ")),
+        ...(aiReturned ? [h("p", {}, "AI 자동 반려 사유는 증빙 상세에서 확인하세요. 소명 후 다시 제출할 수 있습니다.")] : []),
+        ...(failed.length ? [h("ul", {}, failed.map(reason => h("li", {}, reason)))] : []),
+        close);
+      dialog.removeEventListener("cancel", preventDismiss);
+      close.focus({ preventScroll: true });
+    },
+  };
 }
 
 // 제출 전 확인(G1) — 인식 오류를 놓치지 않게 금액·사용일·가맹점을 크게 보여 주고 1차 책임을 알린다

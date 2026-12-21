@@ -718,6 +718,32 @@ select.input { padding-right: 28px; }
 .modal-body { color: var(--text-2); font-size: 13.5px; }
 .modal-body p + p { margin-top: 8px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin: 18px -20px -16px; padding: 10px 20px; border-top: 1px solid var(--line); background: var(--surface-2); }
+.submission-dialog {
+  position: fixed; inset: 0; margin: auto; width: min(380px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px); padding: 28px 24px; border: 0; border-radius: 22px;
+  color: var(--text); background: var(--surface); text-align: center; box-shadow: 0 24px 72px #071d3952;
+}
+.submission-dialog::backdrop { background: #10243b80; backdrop-filter: blur(3px); }
+.submission-icon {
+  position: relative; display: grid; place-items: center; margin: 0 auto 18px;
+  width: 64px; height: 64px; border-radius: 50%; background: #edf5ff; color: var(--sbs-blue);
+}
+.submission-icon .ic { width: 28px; height: 28px; }
+.submission-icon.spinning::before {
+  content: ""; position: absolute; inset: -4px; border-radius: 50%;
+  background: conic-gradient(from 40deg, #dce9f7 15%, #69d7c7 58%, #135cc0 100%);
+  mask: radial-gradient(closest-side, transparent 88%, black 90%);
+  animation: spin 1s linear infinite;
+}
+.submission-icon.success { color: #087466; background: #e3f7f1; }
+.submission-icon.attention { color: #9a5100; background: #fff1d9; }
+.submission-dialog h2 { font-size: 19px; letter-spacing: -.03em; word-break: keep-all; }
+.submission-dialog p { margin: 8px 0 0; color: var(--text-2); font-size: 14px; font-variant-numeric: tabular-nums; word-break: keep-all; }
+.submission-dialog strong { color: var(--sbs-blue); font-size: 18px; }
+.submission-summary { font-weight: 700; }
+.submission-dialog ul { max-height: 28dvh; overflow-y: auto; text-align: left; margin: 14px 0 0; padding: 10px 12px; list-style: none; border-radius: 10px; background: #fff4f4; color: var(--bad); font-size: 14px; overflow-wrap: anywhere; }
+.submission-dialog li + li { margin-top: 8px; }
+.submission-dialog .btn { width: 100%; margin-top: 20px; min-height: 42px; }
 .work-summary {
   width: min(440px, calc(100% - 28px)); max-height: calc(100% - 32px);
   position: fixed; inset: 0; margin: auto; padding: 0; border: 1px solid #cbdce9;

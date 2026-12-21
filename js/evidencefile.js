@@ -1,5 +1,5 @@
 // 저장·선택·결재 단위는 개별 거래다. 파일 표시는 필터가 끝난 거래로만 만든다.
-import { chip, h, icon, isCoreAccount, money, statusChip } from "./ui.js?v=7e03d05";
+import { chip, h, icon, isCoreAccount, money, statusChip } from "./ui.js?v=b3c9b57";
 
 export function fileGroups(entries, scope = entries) {
   return groupRows(entries, scope, null);
