@@ -1128,6 +1128,41 @@ select.input { padding-right: 28px; }
 .fx-strip-card { margin: 0 0 10px; gap: 4px 8px; }
 .fx-strip-card .fx-src { display: none; }
 
+/* 지국 홈은 한도와 최근 증빙이 본문 전체 너비를 사용한다. */
+.staff-home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.budget-overview { container-type: inline-size; }
+.budget-overview .card-head { flex-wrap: wrap; justify-content: flex-start; gap: 4px 12px; }
+.budget-overview .fx-strip { margin: 0 0 0 auto; background: transparent; border: 0; padding: 0; }
+.budget-body { margin: 0 -6px calc(-1 * var(--panel-y)); }
+.budget-grid { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 0; margin: 0; }
+.budget-item {
+  display: grid; align-content: start; gap: 8px; min-width: 0; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.budget-total { background: #edf4fd; border-color: #c9ddf4; }
+.budget-name, .budget-values, .budget-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; }
+.budget-name { font-size: 15px; min-height: 24px; }
+.budget-name .scope-inline { margin: 0; padding: 2px 6px; }
+.budget-name .pct { margin-left: auto; font-size: 15px; font-weight: 760; }
+.budget-name .pct-ok { color: var(--sbs-blue); }
+.budget-values { align-items: baseline; justify-content: space-between; color: var(--text-2); font-size: 13px; }
+.budget-values strong { color: var(--text); font-size: 21px; letter-spacing: -.025em; line-height: 1.2; }
+.budget-item .meter { margin: 0; height: 6px; border-radius: 6px; background: #dfe7f0; }
+.budget-item .meter-fill { border-radius: inherit; }
+.budget-meta { justify-content: space-between; color: var(--text-3); font-size: 12px; }
+.budget-body .limit-note { border: 0; margin: 0; padding: 10px 4px; }
+@container (max-width: 1050px) {
+  .budget-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 560px) {
+  .budget-overview .card-head { justify-content: space-between; padding-block: 8px; }
+  .budget-overview .fx-strip { width: 100%; min-height: 22px; }
+  .budget-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .budget-item { padding: 9px 11px; gap: 5px; }
+  .budget-values strong { font-size: 18px; }
+  .budget-item .meter { height: 5px; }
+}
+
 /* 정산 방식 전환 */
 .period-switch { display: inline-flex; align-items: center; gap: 10px; margin-right: 6px; }
 .period-segs { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); overflow: hidden; }

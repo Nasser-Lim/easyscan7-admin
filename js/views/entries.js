@@ -1,25 +1,25 @@
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=68af87c";
-import { pdfPreview } from "../pdfviewer.js?v=68af87c";
-import { validBox, markPhoto } from "../amountmark.js?v=68af87c";
+import { api } from "../api.js?v=5d2b6b0";
+import { pdfPreview } from "../pdfviewer.js?v=5d2b6b0";
+import { validBox, markPhoto } from "../amountmark.js?v=5d2b6b0";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=68af87c";
+} from "../ui.js?v=5d2b6b0";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=68af87c";
-import { aiGatePanel } from "../aigate.js?v=68af87c";
-import { branchFlag } from "../branchicons.js?v=68af87c";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=68af87c";
-import { createPager } from "../pager.js?v=68af87c";
-import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=68af87c";
-import { sharedEntry } from "../ui.js?v=68af87c";
-import { compactFlow, flowDiagram } from "../flow.js?v=68af87c";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=68af87c";
-import { refreshInboxBadge } from "./inbox.js?v=68af87c";
-import { pageHeader } from "./shell.js?v=68af87c";
+  savedDateRange, unitName } from "../period.js?v=5d2b6b0";
+import { aiGatePanel } from "../aigate.js?v=5d2b6b0";
+import { branchFlag } from "../branchicons.js?v=5d2b6b0";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=5d2b6b0";
+import { createPager } from "../pager.js?v=5d2b6b0";
+import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=5d2b6b0";
+import { sharedEntry } from "../ui.js?v=5d2b6b0";
+import { compactFlow, flowDiagram } from "../flow.js?v=5d2b6b0";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=5d2b6b0";
+import { refreshInboxBadge } from "./inbox.js?v=5d2b6b0";
+import { pageHeader } from "./shell.js?v=5d2b6b0";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_GROUPS = { writing: WRITING_STATUSES, review: IN_REVIEW };

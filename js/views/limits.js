@@ -1,24 +1,25 @@
 // 한도 현황 카드 — 계정별 사용액·한도·사용률을 원장(ledger) 표로. 기간은 정산 방식에 따라 월 또는 분기(월 한도 = 분기 ÷ 3).
-import { api } from "../api.js?v=68af87c";
-import { fxStrip, loadFx } from "../fx.js?v=68af87c";
-import { CORP_CARD_NOTE, clear, h, icon, money, sharedAccount, spinner, tip } from "../ui.js?v=68af87c";
-import { isDateRange, periodCaption } from "../period.js?v=68af87c";
+import { api } from "../api.js?v=5d2b6b0";
+import { fxStrip, loadFx } from "../fx.js?v=5d2b6b0";
+import { CORP_CARD_NOTE, clear, h, icon, money, sharedAccount, spinner, tip } from "../ui.js?v=5d2b6b0";
+import { isDateRange, periodCaption } from "../period.js?v=5d2b6b0";
 
-export function limitsCard(period, { compact = false } = {}) {
+export function limitsCard(period, { overview = false } = {}) {
   const monthly = /^\d{4}-\d{2}$/.test(period);
-  const body = h("div", { class: "card-body-flush" }, h("div", { class: "card-loading" }, spinner(true)));
+  const body = h("div", { class: overview ? "budget-body" : "card-body-flush" }, h("div", { class: "card-loading" }, spinner(true)));
   const fxBar = fxStrip();
   fxBar.node.classList.add("fx-strip-card");
   const card = h(
     "section",
-    { class: "card" },
+    { class: overview ? "card budget-overview" : "card" },
     h("div", { class: "card-head" }, h("div", { class: "card-title" }, isDateRange(period) ? "기간 사용액" : `${monthly ? "월" : "분기"} 한도 현황`,
       tip(isDateRange(period) ? "사용일로 합산한 증빙의 금액입니다." : `한도 초과분은 비적격으로 처리합니다.${monthly ? "\n월 한도 = 분기 한도 ÷ 3" : ""}\n${CORP_CARD_NOTE}`)),
-      h("div", { class: "card-meta" }, periodCaption(period))),
-    fxBar.node,
+      h("div", { class: "card-meta" }, periodCaption(period)),
+      overview ? fxBar.node : null),
+    overview ? null : fxBar.node,
     body,
   );
-  load(body, period, fxBar);
+  load(body, period, fxBar, overview);
   return card;
 }
 
@@ -31,7 +32,24 @@ function usage(pct) {
   return [h("span", { class: `pct pct-${toneOf(pct)}` }, `${pct.toFixed(0)}%`), h("span", { class: "meter", "aria-hidden": "true" }, fill)];
 }
 
-async function load(body, period, fxBar) {
+function budgetItem(label, data, currency, range, total = false) {
+  const pct = pctOf(data.used, data.limit);
+  const [percent, meter] = usage(pct);
+  const hasLimit = !range && data.limit > 0;
+  return h("li", { class: total ? "budget-item budget-total" : "budget-item" },
+    h("div", { class: "budget-name" }, h("strong", {}, label),
+      !total && sharedAccount(label) ? h("span", { class: "scope-inline" }, icon("home"), "공용") : null,
+      hasLimit ? percent : null),
+    h("div", { class: "budget-values" },
+      h("strong", { "aria-label": "사용액 " + money(data.used, currency) }, money(data.used, currency)),
+      !range ? h("span", {}, "한도 ", money(data.limit, currency)) : null),
+    hasLimit ? meter : null,
+    h("div", { class: "budget-meta" },
+      h("span", {}, `${data.count}건`, data.fxCount ? ` · 지역 외 ${data.fxCount}건` : ""),
+      data.ineligible > 0 ? h("b", { class: "text-bad" }, `비적격 ${money(data.ineligible, currency)}`) : null));
+}
+
+async function load(body, period, fxBar, overview) {
   try {
     const [u, fx] = await Promise.all([api.get(`/limits?period=${encodeURIComponent(period)}`), loadFx()]);
     clear(body);
@@ -49,6 +67,14 @@ async function load(body, period, fxBar) {
     const used = sum("used");
     const limit = sum("limit");
     const inel = sum("ineligible");
+    const note = h("p", { class: "limit-note" }, icon("info"), h("span", {}, CORP_CARD_NOTE));
+    if (overview) {
+      const totals = { used, limit, ineligible: inel, count: sum("count"), fxCount: sum("fxCount") };
+      body.append(h("ul", { class: "budget-grid", "aria-label": range ? "계정별 사용액" : "계정별 사용액과 한도" },
+        rows.map(([acc, data]) => budgetItem(acc, data, cur, range)),
+        rows.length > 1 ? budgetItem("합계", totals, cur, range, true) : null), note);
+      return;
+    }
     body.append(
       h(
         "table",
@@ -84,7 +110,7 @@ async function load(body, period, fxBar) {
             )
           : null,
       ),
-      h("p", { class: "limit-note" }, icon("info"), h("span", {}, CORP_CARD_NOTE)),
+      note,
     );
   } catch {
     clear(body);
