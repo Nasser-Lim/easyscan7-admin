@@ -1,9 +1,9 @@
-import { api } from "../api.js?v=aa0d4f7";
-import { branchFlag, branchIcon } from "../branchicons.js?v=aa0d4f7";
-import { limitBar, s } from "../charts.js?v=aa0d4f7";
-import { getPeriod, isDateRange, periodCaption, periodControls, savedDateRange } from "../period.js?v=aa0d4f7";
-import { ACCOUNTS, BRANCH, correspondentName, clear, errorText, h, icon, money, spinner } from "../ui.js?v=aa0d4f7";
-import { pageHeader } from "./shell.js?v=aa0d4f7";
+import { api } from "../api.js?v=fe61dd7";
+import { branchFlag, branchIcon } from "../branchicons.js?v=fe61dd7";
+import { limitBar, s } from "../charts.js?v=fe61dd7";
+import { getPeriod, isDateRange, periodCaption, periodControls, savedDateRange } from "../period.js?v=fe61dd7";
+import { ACCOUNTS, BRANCH, correspondentName, clear, errorText, h, icon, money, spinner } from "../ui.js?v=fe61dd7";
+import { pageHeader } from "./shell.js?v=fe61dd7";
 
 export const LIVE_BRANCHES = Object.keys(BRANCH);
 const colors = { 경상비: "#235db9", 취재비: "#087f79", 차량유지비: "#8860be" };
@@ -85,19 +85,17 @@ function usageView(id, { currency, groups, photos = {} }, period) {
             over ? h("b", { class: "text-bad" }, `한도 초과 ${over}건`) : null),
             h("strong", {}, amount(total)),
             cap ? h("div", { class: "hq-caption" },
-              configured === rows.length ? "한도 사용률" : "한도 설정분 사용률", " ", percent(ratio),
-              " · 한도 ", amount(cap)) : h("div", { class: "hq-caption" }, "계정별 사용 비중")),
+              configured === rows.length ? "한도 " : "설정된 한도 합계 ", amount(cap)) : null),
           branchIcon(id)),
         cap ? limitBar(100 * ratio) : null,
         h("div", { class: "hq-key" }, segments.map(({ account, used }) =>
-          h("div", {}, h("span", {}, dot(account), account), h("b", {}, amount(used)),
-            h("span", {}, total ? percent(used / total) : "—")))),
+          h("div", {}, h("span", {}, dot(account), account), h("b", {}, amount(used))))),
 
         Object.entries(groups).map(([cid, accounts]) =>
           h("div", { class: "hq-owner" },
             h("h4", {}, cid === "shared" ? icon("home") : portrait(cid, photos),
               cid === "shared" ? "지국 공용" : correspondentName(cid) || "담당자 미지정"),
-            Object.entries(accounts).map(([acc, v]) => usageRow(acc, v, total, amount, range)))),
+            Object.entries(accounts).map(([acc, v]) => usageRow(acc, v, amount)))),
         skipped ? h("p", { class: "card-error" }, `환율 미확인 ${skipped}건은 사용액에서 제외`) : null,
       ));
     document.body.append(dialog);
@@ -137,20 +135,14 @@ function composition(segments, total, count) {
   return h("div", { class: "hq-ring" }, svg, h("b", {}, count + "건"));
 }
 
-function usageRow(acc, v, total, amount, range) {
+function usageRow(acc, v, amount) {
   const limited = v.limit > 0;
   const diff = limited ? Math.round((v.limit - v.used) * 100) / 100 : 0;
-  const share = total ? v.used / total : 0;
   return h("div", { class: "hq-row" },
     h("div", { class: "hq-line" }, h("span", {}, dot(acc), acc, h("small", {}, v.count + "건")),
       h("b", {}, amount(v.used)), limited ? h("small", {}, "/ ", amount(v.limit)) : null),
-    limited ? limitBar(100 * v.used / v.limit) :
-      h("div", { class: "hq-share", "aria-hidden": "true" },
-        h("span", { style: { width: share * 100 + "%", backgroundColor: colors[acc] } })),
-    h("div", { class: "hq-meta" + (diff < 0 ? " text-bad" : "") },
-      limited ? [h("b", {}, "사용률 ", percent(v.used / v.limit)),
-        h("span", {}, diff < 0 ? "초과 " : "잔여 ", amount(Math.abs(diff)))] :
-        [h("span", {}, range ? "기간 내 사용" : "한도 미설정"),
-          h("span", {}, total ? "지국 내 비중 " + percent(share) : "사용액 없음")],
-      v.ineligible > 0 ? h("span", { class: "text-bad" }, "비적격 ", amount(v.ineligible)) : null));
+    limited ? limitBar(100 * v.used / v.limit) : null,
+    limited || v.ineligible > 0 ? h("div", { class: "hq-meta" + (diff < 0 ? " text-bad" : "") },
+      limited ? h("span", {}, diff < 0 ? "초과 " : "잔여 ", amount(Math.abs(diff))) : null,
+      v.ineligible > 0 ? h("span", { class: "text-bad" }, "비적격 ", amount(v.ineligible)) : null) : null);
 }
