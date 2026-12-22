@@ -1,26 +1,26 @@
-import { coverageCard } from "./coverage.js?v=fe61dd7";
+import { coverageCard } from "./coverage.js?v=7bac72e";
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=fe61dd7";
-import { pdfPreview } from "../pdfviewer.js?v=fe61dd7";
-import { validBox, markPhoto } from "../amountmark.js?v=fe61dd7";
+import { api } from "../api.js?v=7bac72e";
+import { pdfPreview } from "../pdfviewer.js?v=7bac72e";
+import { validBox, markPhoto } from "../amountmark.js?v=7bac72e";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   bulkProgressDialog, confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=fe61dd7";
+} from "../ui.js?v=7bac72e";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=fe61dd7";
-import { aiGatePanel } from "../aigate.js?v=fe61dd7";
-import { branchFlag } from "../branchicons.js?v=fe61dd7";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=fe61dd7";
-import { createPager } from "../pager.js?v=fe61dd7";
-import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=fe61dd7";
-import { sharedEntry } from "../ui.js?v=fe61dd7";
-import { compactFlow, flowDiagram } from "../flow.js?v=fe61dd7";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=fe61dd7";
-import { refreshInboxBadge } from "./inbox.js?v=fe61dd7";
-import { pageHeader } from "./shell.js?v=fe61dd7";
+  savedDateRange, unitName } from "../period.js?v=7bac72e";
+import { aiGatePanel } from "../aigate.js?v=7bac72e";
+import { branchFlag } from "../branchicons.js?v=7bac72e";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=7bac72e";
+import { createPager } from "../pager.js?v=7bac72e";
+import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=7bac72e";
+import { sharedEntry } from "../ui.js?v=7bac72e";
+import { compactFlow, flowDiagram } from "../flow.js?v=7bac72e";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=7bac72e";
+import { refreshInboxBadge } from "./inbox.js?v=7bac72e";
+import { pageHeader } from "./shell.js?v=7bac72e";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_GROUPS = { writing: WRITING_STATUSES, review: IN_REVIEW };
@@ -41,6 +41,42 @@ function matchesAccount(filter, account) {
 // 기간 선택지: 정산 방식에 따라 최근 12개월 또는 최근 4분기
 const state = { period: "", account: "", status: "", q: "", sort: "txnDate", dir: -1, branch: "all", person: "" };
 let filterOwner;
+
+function correspondentPresets(people, current) {
+  const selection = h("span", { class: "entry-preset-selection" }, correspondentName(current));
+  const choices = [
+    { id: "", name: "전체", symbol: "list" },
+    { id: "shared", name: "지국 공용", symbol: "home" },
+    ...CORRESPONDENTS,
+    { id: "none", name: "미지정", symbol: "user" },
+  ].map(({ id, name, branchId, symbol }) => {
+    const count = h("b", { class: "person-count" });
+    const branch = BRANCH[branchId];
+    const button = h("button", {
+      type: "button", class: "person-preset", "aria-pressed": String(current === id),
+      hidden: id === "none" && id !== current,
+      onclick: () => people.selectPerson(people.get().person === id ? "" : id),
+    }, h("span", {}, branch ? branchFlag(branchId) : icon(symbol), branch || "전체 지국"),
+    h("strong", {}, name), count);
+    return { id, name, branch, count, button };
+  });
+  const panel = h("div", { class: "person-presets", role: "group", "aria-label": "특파원 빠른 필터" },
+    choices.map(item => item.button));
+  const section = h("div", { class: "entry-preset-section" },
+    mobileDisclosure(["특파원별", selection], panel, "entry-person-presets"), panel);
+  function paint(items, selected) {
+    for (const { id, name, branch, count, button } of choices) {
+      const n = items.filter(e => matchesPerson(e, { person: id })).length;
+      button.hidden = id === "none" && !n && selected !== id;
+      const label = n.toLocaleString("ko-KR") + "건";
+      count.textContent = n.toLocaleString("ko-KR");
+      button.setAttribute("aria-pressed", String(id === selected));
+      button.setAttribute("aria-label", [branch, name, label].filter(Boolean).join(" "));
+      if (id === selected) selection.textContent = name + " · " + label;
+    }
+  }
+  return { section, paint };
+}
 
 export function renderEntries(el, { me, params, query }) {
   const isStaff = me.role === "staff";
@@ -111,7 +147,8 @@ export function renderEntries(el, { me, params, query }) {
   const accountSelection = h("span", { class: "entry-preset-selection" });
   const statusSection = h("div", { class: "entry-preset-section" },
     mobileDisclosure(["상태별", statusSelection], kpiBar, "entry-status-presets", { expanded: true }), kpiBar);
-  const presets = h("div", { class: "entry-presets" }, statusSection,
+  const personPresets = isStaff ? null : correspondentPresets(people, state.person);
+  const presets = h("div", { class: "entry-presets" }, personPresets?.section, statusSection,
     h("div", { class: "entry-preset-section" }, mobileDisclosure(["계정별", accountSelection], accountPresets, "entry-account-presets"), accountPresets));
   const fxBar = fxStrip();
   let fx = null;
@@ -184,14 +221,17 @@ export function renderEntries(el, { me, params, query }) {
     const q = state.q.trim().toLowerCase();
     return rows.filter(
       (e) =>
-        matchesPerson(e, {branch: state.branch, person: state.person}) &&
         (!q || [e.merchant, e.merchantKo, e.orderNumber, e.memo, e.purpose, e.settlementEvidence?.payee, ...(e.settlementEvidence?.beneficiaries || []), e.sources?.[0]?.fileName].some((v) => v && String(v).toLowerCase().includes(q))),
     );
   }
 
-  function visible(accountRows) {
+  function matchesStatus(e) {
     const statusGroup = STATUS_GROUPS[state.status];
-    const out = accountRows.filter(e => !state.status || (statusGroup ? statusGroup.has(e.status) : e.status === state.status));
+    return !state.status || (statusGroup ? statusGroup.has(e.status) : e.status === state.status);
+  }
+
+  function visible(accountRows) {
+    const out = accountRows.filter(matchesStatus);
     const k = state.sort;
     return out.sort((a, b) => {
       const x = a[k] ?? "";
@@ -202,7 +242,9 @@ export function renderEntries(el, { me, params, query }) {
 
   function paint() {
     // 각 단계의 집계에는 해당 필터를 적용하기 전의 목록을 사용한다.
-    const matches = matchingRows();
+    const searched = matchingRows();
+    personPresets?.paint(searched.filter(e => matchesAccount(state.account, e.account) && matchesStatus(e)), state.person);
+    const matches = searched.filter(e => matchesPerson(e, state));
     for (const { value, label, count, button } of accountButtons) {
       count.textContent = matches.filter(e => matchesAccount(value, e.account)).length.toLocaleString("ko-KR");
       button.setAttribute("aria-label", `${label} ${count.textContent}건`);

@@ -1,7 +1,7 @@
 // 지국·특파원 필터 두 칸(2026-12-04 특파원별 정산). 증빙 조회와 결재함이 같이 쓴다.
 //   · 지국을 고르면 특파원 목록이 그 지국으로 좁혀지고, 특파원을 고르면 지국이 따라온다.
 //   · '특파원 미지정'(person="none")은 특파원이 여럿인 지국의 예전 증빙(특파원 정보 없음).
-import { BRANCH, CORRESPONDENTS, branchCorrespondents, h, select, sharedEntry } from "./ui.js?v=fe61dd7";
+import { BRANCH, CORRESPONDENTS, branchCorrespondents, h, select, sharedEntry } from "./ui.js?v=7bac72e";
 
 // branchSelect=false 면 지국 칸 없이 특파원 칸 하나만 둔다(증빙 조회, 2026-12-05) — 특파원 목록이 지국별로 묶여 있어 지국 칸이 겹친다
 export function branchPersonFilters(me, value, onChange, { branchSelect = true } = {}) {
@@ -44,7 +44,12 @@ export function branchPersonFilters(me, value, onChange, { branchSelect = true }
     }
     onChange({ ...state }, { branchChanged: false, personChanged: true });
   });
-  return { nodes: [branchSel, personSel].filter(Boolean), get: () => ({ ...state }) };
+  function selectPerson(id) {
+    if (![...personSel.options].some(option => option.value === id)) return;
+    personSel.value = id;
+    personSel.dispatchEvent(new Event("change"));
+  }
+  return { nodes: [branchSel, personSel].filter(Boolean), get: () => ({ ...state }), selectPerson };
 }
 
 // 지국·특파원 필터에 맞는 증빙인가 — correspondentId 는 서버가 채운 값(특파원이 한 명인 지국은 자동)
