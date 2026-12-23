@@ -76,8 +76,8 @@ export function icon(name, cls = "ic") {
 // ── 업무 상수 ──
 // 운영 지국 — 백엔드 accounts.BRANCHES 와 같은 순서. 2026-12-04 파리·베이징·도쿄 개시.
 export const BRANCH = { newyork: "뉴욕", washington: "워싱턴", paris: "파리", beijing: "베이징", tokyo: "도쿄" };
-// 뉴욕·북경은 실비 증빙도 올리고 나머지는 핵심 3계정으로 입력한다.
-export const coreOnlyBranch = (branchId) => Boolean(branchId) && branchId in BRANCH && !["newyork", "beijing"].includes(branchId);
+// 뉴욕·베이징·파리는 실비 증빙도 올리고 나머지는 핵심 3계정으로 입력한다.
+export const coreOnlyBranch = (branchId) => Boolean(branchId) && branchId in BRANCH && !["newyork", "beijing", "paris"].includes(branchId);
 // 특파원 명단 — 백엔드 accounts.CORRESPONDENTS 와 같게 유지한다(2026-12-04 특파원별 정산 전환).
 // 정산·한도·증빙 조회는 지국이 아니라 특파원 단위. 특파원이 한 명인 지국은 예전 증빙도 그 특파원 것으로 본다.
 export const CORRESPONDENTS = [
@@ -110,9 +110,14 @@ export const OTHER_ACCOUNTS = [
 export const ALL_ACCOUNTS = [...ACCOUNTS, ...OTHER_ACCOUNTS];
 export const NON_REVIEW_ACCOUNT_LABEL = "비결재 (실비 증빙)";
 const BEIJING_OTHER_ACCOUNTS = ["체재비", "사택임차료", "사무실 임차료", "통신비", "은행수수료", "현지채용인 급여.시간외수당.상여", "시간외수당", "세금(사회보험료)", "출장비", "본국휴가항공권"];
+const PARIS_OTHER_ACCOUNTS = [
+  "특경비", "기타실비", "체재비", "사택임차료", "사무실 임차료", "사무실 유지관리비", "통신비(사무실)", "통신비(개인)",
+  "회계사무소 이용료", "차량리스료", "차량관련비(통행료 및 수리비)", "건강보험료", "보험료", "통신수신비",
+  "은행수수료", "현지채용인 급여.시간외수당.상여", "세금(사회보험료)", "출장비",
+];
 let bureauCatalog = null;
 const catalogs = {};
-export const sharedAccount = (a) => Boolean(a) && !["취재비", "차량유지비", "체재비", "사택임차료", "사택 임차료", "사택관리비", "사택 유틸비", "건강보험료", "통신비(사택)", "출장비", "본국휴가항공권"].includes(a);
+export const sharedAccount = (a) => Boolean(a) && !["취재비", "차량유지비", "체재비", "사택임차료", "사택 임차료", "사택관리비", "사택 유틸비", "건강보험료", "통신비(사택)", "출장비", "본국휴가항공권", "특경비", "통신비(개인)"].includes(a);
 export const sharedEntry = (e) => e.costScope ? e.costScope === "shared" : sharedAccount(e.account);
 export function updateCatalog(branch, accounts) {
   if (branch && accounts) catalogs[branch] = accounts;
@@ -134,7 +139,8 @@ export function selectableOtherAccounts(branch, value = "") {
   if (coreOnlyBranch(branch)) return [];
   const catalog = branch ? catalogs[branch] || (branch === "newyork" ? bureauCatalog : null)
     : Object.assign({}, ...Object.values(catalogs));
-  const fallback = branch === "beijing" ? BEIJING_OTHER_ACCOUNTS : !branch ? [...new Set([...OTHER_ACCOUNTS, ...BEIJING_OTHER_ACCOUNTS])] : OTHER_ACCOUNTS;
+  const fallback = branch === "beijing" ? BEIJING_OTHER_ACCOUNTS : branch === "paris" ? PARIS_OTHER_ACCOUNTS
+    : !branch ? [...new Set([...OTHER_ACCOUNTS, ...BEIJING_OTHER_ACCOUNTS, ...PARIS_OTHER_ACCOUNTS])] : OTHER_ACCOUNTS;
   const other = catalog && Object.keys(catalog).length
     ? Object.keys(catalog).filter((a) => !isCoreAccount(a) && (catalog[a].enabled || a === value))
     : [...fallback];

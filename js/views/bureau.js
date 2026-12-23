@@ -1,8 +1,8 @@
-import { api } from "../api.js?v=49c0fbe";
-import { branchFlag } from "../branchicons.js?v=49c0fbe";
+import { api } from "../api.js?v=2908d6e";
+import { branchFlag } from "../branchicons.js?v=2908d6e";
 import { BRANCH, CORRESPONDENTS, branchCorrespondents, chip, clear, confirmDialog, correspondentName, empty, errorText, field, h, icon,
-  select, spinner, toast, updateCatalog } from "../ui.js?v=49c0fbe";
-import { pageHeader } from "./shell.js?v=49c0fbe";
+  coreOnlyBranch, select, spinner, toast, updateCatalog } from "../ui.js?v=2908d6e";
+import { pageHeader } from "./shell.js?v=2908d6e";
 
 const control = (attrs) => h("input", { class: "input", ...attrs });
 const button = (label, action, primary = false) => h("button", {
@@ -115,8 +115,8 @@ export function renderBureau(el, { me }) {
 
   async function refreshCatalog(branch) {
     if (selectedBranch === branch && catalog.isConnected) await loadCatalog();
-    if (branch === "newyork") {
-      const latest = await api.get("/accounts/catalog?branch=newyork").catch(() => null);
+    if (!coreOnlyBranch(branch)) {
+      const latest = await api.get("/accounts/catalog?branch=" + encodeURIComponent(branch)).catch(() => null);
       if (latest) updateCatalog(latest.branch, latest.accounts);
     }
   }
@@ -130,7 +130,7 @@ export function renderBureau(el, { me }) {
     if (!(await confirmDialog({
       title: `${BRANCH[branch]} 실비 증빙 계정 ${config ? "편집" : "추가"}`,
       message: h("div", { class: "stack" }, field("계정과목", nameInput), field("정산서 항목명", label),
-        h("label", { class: "inline-check" }, enabled, branch === "newyork" ? "새 업로드에 사용" : "정산 출력에 표시")),
+        h("label", { class: "inline-check" }, enabled, !coreOnlyBranch(branch) ? "새 업로드에 사용" : "정산 출력에 표시")),
       confirm: "저장",
       validate: () => {
         for (const input of [nameInput, label]) {

@@ -1,27 +1,27 @@
-import { coverageCard } from "./coverage.js?v=49c0fbe";
+import { coverageCard } from "./coverage.js?v=2908d6e";
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=49c0fbe";
-import { pdfPreview } from "../pdfviewer.js?v=49c0fbe";
-import { validBox, markPhoto } from "../amountmark.js?v=49c0fbe";
+import { api } from "../api.js?v=2908d6e";
+import { pdfPreview } from "../pdfviewer.js?v=2908d6e";
+import { validBox, markPhoto } from "../amountmark.js?v=2908d6e";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   bulkProgressDialog, confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=49c0fbe";
+} from "../ui.js?v=2908d6e";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=49c0fbe";
-import { aiGatePanel } from "../aigate.js?v=49c0fbe";
-import { branchFlag } from "../branchicons.js?v=49c0fbe";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=49c0fbe";
-import { entryFilters, matchesAccount, REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS } from "../entryfilters.js?v=49c0fbe";
-import { createPager } from "../pager.js?v=49c0fbe";
-import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=49c0fbe";
-import { sharedEntry } from "../ui.js?v=49c0fbe";
-import { compactFlow, flowDiagram } from "../flow.js?v=49c0fbe";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=49c0fbe";
-import { refreshInboxBadge } from "./inbox.js?v=49c0fbe";
-import { pageHeader } from "./shell.js?v=49c0fbe";
+  savedDateRange, unitName } from "../period.js?v=2908d6e";
+import { aiGatePanel } from "../aigate.js?v=2908d6e";
+import { branchFlag } from "../branchicons.js?v=2908d6e";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=2908d6e";
+import { entryFilters, matchesAccount, REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS } from "../entryfilters.js?v=2908d6e";
+import { createPager } from "../pager.js?v=2908d6e";
+import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=2908d6e";
+import { sharedEntry } from "../ui.js?v=2908d6e";
+import { compactFlow, flowDiagram } from "../flow.js?v=2908d6e";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=2908d6e";
+import { refreshInboxBadge } from "./inbox.js?v=2908d6e";
+import { pageHeader } from "./shell.js?v=2908d6e";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_OPTIONS = [["", "전체 상태"], ["writing", "작성중"], ["review", "결재 대기"],
@@ -1068,7 +1068,7 @@ function detailForm(e, me, readOnly = false) {
   syncQuarterHint();
   const original = Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, el.value]));
   const reportMeta = e.settlementEvidence || {};
-  const showReport = ["newyork", "beijing"].includes(e.branchId) && e.account && !isCoreAccount(e.account);
+  const showReport = ["newyork", "beijing", "paris"].includes(e.branchId) && e.account && !isCoreAccount(e.account);
   const reportInput = (k, maxlength) => h("input", { class: "input", type: "text", maxlength, value: reportMeta[k] || "", disabled: !editable });
   const reportFields = showReport ? {
     payee: reportInput("payee", 200), service_period: reportInput("service_period", 120), basis: reportInput("basis", 500),

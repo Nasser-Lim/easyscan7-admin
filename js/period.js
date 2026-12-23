@@ -1,8 +1,8 @@
 // 정산 기간 — 정산 방식(월별/분기별, 서버 설정 /settings/settlement)에 맞춰 기간을 고른다.
-// 분기 '2026Q4', 월 '2026-10'. 한 기간의 정산은 다음 기간 초에 하므로 [직전 · 지금] 두 칸을 오간다.
+// 분기 '2026Q4', 월 '2026-10'. 기간 선택과 복원에 같은 범위를 사용한다.
 // 조회·출력 화면에서 고른 값은 이 탭에서 기억한다.
-import { api } from "./api.js?v=49c0fbe";
-import { currentQuarter, h, quarterLabel, quarterOf } from "./ui.js?v=49c0fbe";
+import { api } from "./api.js?v=2908d6e";
+import { currentQuarter, h, quarterLabel, quarterOf } from "./ui.js?v=2908d6e";
 
 const KEY = "es7.period";
 const RANGE_KEY = "es7.period.range";
@@ -40,9 +40,10 @@ export function currentPeriod(mode = MODE) {
   const d = new Date();
   return mode === "month" ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}` : currentQuarter(d);
 }
-// 최근 n개 기간(지금부터 과거로). 기본: 월 12개, 분기 4개
+// 최근 n개 기간(지금부터 과거로). 기본은 월 12개, 분기 8개.
 export function periodOptions(n, mode = MODE) {
-  const count = n ?? (mode === "month" ? 12 : 4);
+  // 직전 연도 자료도 현재 분기와 함께 조회·출력한다.
+  const count = n ?? (mode === "month" ? 12 : 8);
   const out = [currentPeriod(mode)];
   while (out.length < count) out.push(prevOf(out[out.length - 1]));
   return out;
@@ -54,21 +55,15 @@ export function periodOfEntry(e) {
 }
 const matches = (p) => (MODE === "month" ? /^\d{4}-\d{2}$/.test(p || "") : /^\d{4}Q[1-4]$/.test(p || ""));
 
-// [직전, 지금]
-export function periodChoices() {
-  const cur = currentPeriod();
-  return [prevOf(cur), cur];
-}
-
 export function getPeriod() {
-  const choices = periodChoices();
+  const choices = periodOptions();
   try {
     const v = sessionStorage.getItem(KEY);
     if (matches(v) && choices.includes(v)) return v;
   } catch {
     /* 저장소를 못 쓰면 기본값 */
   }
-  return choices[1];
+  return choices[0];
 }
 
 export function setPeriod(p) {

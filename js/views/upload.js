@@ -1,17 +1,17 @@
-import { coverageCard } from "./coverage.js?v=49c0fbe";
+import { coverageCard } from "./coverage.js?v=2908d6e";
 // 증빙 업로드 — PDF·스크린샷 여러 개를 한 번에 올리면 AI 가 증빙으로 나눈다(POST /intake).
 // 적용 분기를 직접 고르거나 사용일로 자동 결정한다. 업로드 진행·처리 결과 보관은 uploadjob.js 가 맡는다.
 import {
   accountSelect, bytes, chip, clear, currentQuarter, errorText, field, h, icon, isCoreAccount, money, noticeParts, sharedAccount,
   quarterLabel, select, statusChip, tip, toast, branchCorrespondents,
-} from "../ui.js?v=49c0fbe";
-import { fileGroups, fileHeading } from "../evidencefile.js?v=49c0fbe";
-import { aiGateMark } from "../aigate.js?v=49c0fbe";
-import { api } from "../api.js?v=49c0fbe";
-import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=49c0fbe";
-import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=49c0fbe";
-import { limitsCard } from "./limits.js?v=49c0fbe";
-import { pageHeader } from "./shell.js?v=49c0fbe";
+} from "../ui.js?v=2908d6e";
+import { fileGroups, fileHeading } from "../evidencefile.js?v=2908d6e";
+import { aiGateMark } from "../aigate.js?v=2908d6e";
+import { api } from "../api.js?v=2908d6e";
+import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=2908d6e";
+import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=2908d6e";
+import { limitsCard } from "./limits.js?v=2908d6e";
+import { pageHeader } from "./shell.js?v=2908d6e";
 
 const MAX_FILES = 50;
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -23,7 +23,7 @@ export function renderUpload(el, { me, go }) {
 
   const account = accountSelect("", { required: true }, { branch: me.branchId, blank: "증빙 유형을 선택하세요" });
   const appliedQuarter = select([["auto", "사용일 기준 (자동)"],
-    ...periodOptions(4, "quarter").map((q) => [q, quarterLabel(q)])], "auto", { "aria-label": "적용 분기" });
+    ...periodOptions(undefined, "quarter").map((q) => [q, quarterLabel(q)])], "auto", { "aria-label": "적용 분기" });
   const input = h("input", { type: "file", multiple: true, accept: ".pdf,.jpg,.jpeg,.png,.webp,.heic,application/pdf,image/*", class: "sr-only" });
   const list = h("div", { class: "file-list" });
   const uploadLabel = h("span", {}, "업로드·AI 판독");
