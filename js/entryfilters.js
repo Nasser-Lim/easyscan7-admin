@@ -1,5 +1,5 @@
-import { IN_REVIEW, WRITING_STATUSES, NON_REVIEW_ACCOUNT_LABEL, isCoreAccount } from "./ui.js?v=2908d6e";
-import { matchesPerson } from "./personfilter.js?v=2908d6e";
+import { IN_REVIEW, WRITING_STATUSES, NON_REVIEW_ACCOUNT_LABEL, isCoreAccount } from "./ui.js?v=a51adfa";
+import { matchesPerson } from "./personfilter.js?v=a51adfa";
 
 export const REVIEW_ACCOUNTS = Symbol("결재 대상 전체");
 export const NON_REVIEW_ACCOUNTS = Symbol(NON_REVIEW_ACCOUNT_LABEL);

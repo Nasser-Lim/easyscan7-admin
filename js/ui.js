@@ -50,6 +50,8 @@ const ICONS = {
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 5v6h-6"/>',
   send: '<path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  scanReview: '<path d="M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4M12 8v5m0 3h.01"/>',
+  ledgerReview: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 8h18M9 8v13m-3-9h.1m-.1 5h.1M12 12h6m-6 5h3"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   expand: '<path d="M9 4H4v5m11-5h5v5m0 6v5h-5m-6 0H4v-5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',

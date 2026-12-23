@@ -1,0 +1,46 @@
+import { h, icon } from "./ui.js?v=a51adfa";
+import { automaticReview } from "./reviewrules.js?v=a51adfa";
+
+const kinds = {
+  source: { label: "원본 판독 오류", short: "판독 오류", icon: "scanReview", action: "원본과 판독한 금액·날짜를 대조해 주세요." },
+  ledger: { label: "장부 불일치", short: "장부 불일치", icon: "ledgerReview", action: "원본과 장부에서 서로 다른 항목을 확인해 주세요." },
+  accounting: { label: "회계 담당자 판단 필요", short: "회계 판단", icon: "user", action: "정산 기준을 회계 담당자와 확인해 주세요." },
+};
+
+// 목록에는 상세 검증 규칙이 없으므로 두 화면에 공통으로 제공되는 필드만 사용한다.
+export function reviewReason(e) {
+  const saved = e.reviewReason;
+  if (e.status === "flagged" && saved && Object.hasOwn(kinds, saved.kind) && saved.detail && saved.action &&
+      Object.entries(saved.basis || {}).every(([field, value]) => e[field] === value)) {
+    return { ...kinds[saved.kind], kind: saved.kind, detail: saved.detail, action: saved.action, confirmed:true };
+  }
+  const result = automaticReview(e);
+  return result && { ...kinds[result.kind], ...result };
+}
+
+function badge(reason, count) {
+  return h("span", {class: "review-tag review-" + reason.kind,
+    title: [reason.label, reason.detail].filter(Boolean).join(" · "),
+    "aria-label": reason.label + (count ? " " + count + "건" : "")},
+    icon(reason.icon), reason.short, count ? h("b", {}, count + "건") : null);
+}
+export function reviewBadge(e) {
+  const reason = reviewReason(e);
+  return reason && badge(reason);
+}
+export function reviewCounts(rows) {
+  const counts = new Map();
+  for (const e of rows) {
+    const r = reviewReason(e);
+    if (r) counts.set(r.kind, (counts.get(r.kind) || 0) + 1);
+  }
+  return counts.size ? h("span", {class: "review-counts"}, Object.keys(kinds).filter(k => counts.has(k))
+    .map(k => badge({ ...kinds[k], kind: k }, counts.get(k)))) : null;
+}
+export function reviewPanel(reason) {
+  if (!reason) return null;
+  return h("section", {class:"review-panel review-" + reason.kind, "aria-label":"검토 사유"},
+    icon(reason.icon, "ic review-symbol"),
+    h("div", {}, h("strong", {}, reason.label, reason.confirmed ? "" : " · 자동 점검"), reason.detail ? h("p", {}, reason.detail) : null,
+      h("div", {class:"review-next"}, icon("chevron"), reason.action)));
+}

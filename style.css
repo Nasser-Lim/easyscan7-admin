@@ -2352,3 +2352,29 @@ body .detail-amount .amount-value {font-size:24px}
   .hq-key { padding: 12px; }
   .hq-key b { font-size: 14px; }
 }
+
+/* 증빙 검토 사유 */
+.review-source { --reason-ink:#ac2041; --reason-bg:#fff1f3; --reason-line:#f3bfcb }
+.review-ledger { --reason-ink:#8b4703; --reason-bg:#fff6df; --reason-line:#f0d197 }
+.review-accounting { --reason-ink:#5438a6; --reason-bg:#f3f0ff; --reason-line:#d6cbff }
+.review-counts, .entry-summary .review-counts { display:flex; flex-wrap:wrap; gap:5px; min-width:0 }
+.entry-summary .review-counts { grid-column:1/-1 }
+.review-tag, .entry-summary span.review-tag {
+  display:inline-flex; width:fit-content; align-items:center; gap:4px; vertical-align:middle;
+  color:var(--reason-ink); background:var(--reason-bg); border:1px solid var(--reason-line);
+  padding:3px 7px; font-size:12px; line-height:1.3; font-weight:750; border-radius:7px; white-space:nowrap;
+}
+.cell-merchant .review-tag { margin-top:4px }
+.review-tag .ic, .entry-summary .review-tag .ic { color:var(--reason-ink); width:15px; height:15px }
+.review-tag b { font-variant-numeric:tabular-nums }
+.review-panel {
+  display:flex; align-items:flex-start; gap:10px; padding:13px; margin:12px 0;
+  background:var(--reason-bg); border:1px solid var(--reason-line); border-radius:12px;
+  color:var(--reason-ink); font-size:14px; line-height:1.5; overflow-wrap:anywhere; word-break:keep-all;
+}
+.review-panel .review-symbol { flex:none; width:23px; height:23px }
+.review-panel strong { font-size:16px; font-weight:800 }
+.review-panel p { margin:4px 0; color:#24354b }
+.review-next { display:flex; gap:3px; align-items:flex-start; margin-top:5px; font-weight:700 }
+.review-next .ic { flex:none; width:15px; height:15px; margin-top:3px }
+.review-slot:empty { display:none }

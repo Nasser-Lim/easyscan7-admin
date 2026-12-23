@@ -1,5 +1,5 @@
-import { api } from "../api.js?v=2908d6e";
-import { h, icon, money, quarterLabel } from "../ui.js?v=2908d6e";
+import { api } from "../api.js?v=a51adfa";
+import { h, icon, money, quarterLabel } from "../ui.js?v=a51adfa";
 
 function exceptions(audit) {
   if (!audit) return null;
@@ -48,13 +48,14 @@ export function coverageView(data, account) {
     h("div", { class: "cov-meta" }, "작성 중인 증빙도 포함합니다. 증빙이 부족해도 제출과 결재가 가능합니다."));
 }
 
-export function coverageCard(period, {branch, person, account} = {}) {
+export function coverageCard(period, {branch, person, account, onData} = {}) {
   if (!/^\d{4}Q[1-4]$/i.test(period)) return null;
   const slot = h("div", { class:"coverage-slot" });
   const query = new URLSearchParams();
   if (branch) query.set("branch", branch);
   if (person) query.set("correspondent", person);
   api.get(`/settlements/${period}/coverage?${query}`).then(data => {
+    onData?.(data);
     const card = coverageView(data, account);
     if (card) slot.append(card);
   }).catch(() => slot.append(h("small", {class:"muted"}, "증빙 대조 결과를 불러오지 못했습니다. 제출과 결재는 가능합니다.")));

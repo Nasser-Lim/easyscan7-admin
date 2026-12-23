@@ -1,27 +1,29 @@
-import { coverageCard } from "./coverage.js?v=2908d6e";
+import { coverageCard } from "./coverage.js?v=a51adfa";
+import { reviewBadge, reviewCounts, reviewPanel, reviewReason } from "../reviewreason.js?v=a51adfa";
+import { statementIssues } from "../reviewrules.js?v=a51adfa";
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=2908d6e";
-import { pdfPreview } from "../pdfviewer.js?v=2908d6e";
-import { validBox, markPhoto } from "../amountmark.js?v=2908d6e";
+import { api } from "../api.js?v=a51adfa";
+import { pdfPreview } from "../pdfviewer.js?v=a51adfa";
+import { validBox, markPhoto } from "../amountmark.js?v=a51adfa";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   bulkProgressDialog, confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=2908d6e";
+} from "../ui.js?v=a51adfa";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=2908d6e";
-import { aiGatePanel } from "../aigate.js?v=2908d6e";
-import { branchFlag } from "../branchicons.js?v=2908d6e";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=2908d6e";
-import { entryFilters, matchesAccount, REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS } from "../entryfilters.js?v=2908d6e";
-import { createPager } from "../pager.js?v=2908d6e";
-import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=2908d6e";
-import { sharedEntry } from "../ui.js?v=2908d6e";
-import { compactFlow, flowDiagram } from "../flow.js?v=2908d6e";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=2908d6e";
-import { refreshInboxBadge } from "./inbox.js?v=2908d6e";
-import { pageHeader } from "./shell.js?v=2908d6e";
+  savedDateRange, unitName } from "../period.js?v=a51adfa";
+import { aiGatePanel } from "../aigate.js?v=a51adfa";
+import { branchFlag } from "../branchicons.js?v=a51adfa";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=a51adfa";
+import { entryFilters, matchesAccount, REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS } from "../entryfilters.js?v=a51adfa";
+import { createPager } from "../pager.js?v=a51adfa";
+import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=a51adfa";
+import { sharedEntry } from "../ui.js?v=a51adfa";
+import { compactFlow, flowDiagram } from "../flow.js?v=a51adfa";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=a51adfa";
+import { refreshInboxBadge } from "./inbox.js?v=a51adfa";
+import { pageHeader } from "./shell.js?v=a51adfa";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_OPTIONS = [["", "전체 상태"], ["writing", "작성중"], ["review", "결재 대기"],
@@ -83,6 +85,36 @@ export function renderEntries(el, { me, params, query }) {
   const open = (id, group) => openDrawer(id, me, onChanged, source, group);
   let rows = [];
   let loadRevision = 0;
+  const checkedPeriods = new Set();
+  // Only request the periods on the current page. Reuse the result until the list reloads.
+  async function checkStatements(visible) {
+    const revision = loadRevision;
+    const pending = new Map();
+    for (const e of visible) {
+      if (!isCoreAccount(e.account) || !["draft","flagged"].includes(e.status) ||
+          !e.branchId || !/^\d{4}Q[1-4]$/.test(e.quarter)) continue;
+      const key = e.branchId + "/" + e.quarter;
+      if (!checkedPeriods.has(key)) pending.set(key, e);
+    }
+    let changed = false;
+    for (const [key, {branchId, quarter}] of pending) {
+      if (revision !== loadRevision || !el.isConnected) return;
+      if (checkedPeriods.has(key)) continue;
+      checkedPeriods.add(key);
+      const query = new URLSearchParams({branch:branchId});
+      const data = await api.get(`/settlements/${quarter}/coverage?${query}`).catch(() => null);
+      if (revision !== loadRevision || !el.isConnected) return;
+      if (!data) continue;
+      const issues = statementIssues(data, rows, branchId, quarter);
+      for (const e of rows) {
+        if (issues.has(e.id)) {
+          e.statementIssue = issues.get(e.id);
+          changed = true;
+        }
+      }
+    }
+    if (changed) paint();
+  }
   const selected = new Set();
   const expanded = new Set();
 
@@ -194,6 +226,7 @@ export function renderEntries(el, { me, params, query }) {
       const [loadedRows, loadedFx] = await Promise.all([api.get(`/entries${params.size ? `?${params}` : ""}`).then((r) => r.entries), loadFx()]);
       if (revision !== loadRevision) return;
       rows = loadedRows;
+      checkedPeriods.clear();
       fx = loadedFx;
       paint();
     } catch (e) {
@@ -285,6 +318,7 @@ export function renderEntries(el, { me, params, query }) {
       group.rows.forEach((row, i) => members.set(row, {group, index:i+1}));
       return [{group}, ...group.rows, {group, end:true}];
     });
+    void checkStatements(pageRows);
     function marker(e) {
       const item = members.get(e);
       if (!item) return h("span", {class:"entry-single"}, icon("file"), "단건");
@@ -347,7 +381,8 @@ export function renderEntries(el, { me, params, query }) {
       h("div", {class:"entry-summary"}, h("strong", {}, `증빙 ${list.length}건`),
         groups.length > bundles ? h("span", {}, icon("file"), `단건 ${groups.length - bundles}건`) : null,
         bundles > expenses ? h("span", {class:"file-count"}, icon("layers"), `파일 묶음 ${bundles-expenses}개`) : null,
-        expenses ? h("span", {class:"expense-count"}, icon("receipt"), `실비 묶음 ${expenses}개`) : null),
+        expenses ? h("span", {class:"expense-count"}, icon("receipt"), `실비 묶음 ${expenses}개`) : null,
+        reviewCounts(list)),
       h(
         "table",
         { class: "table table-entries receipt-list" },
@@ -376,7 +411,7 @@ export function renderEntries(el, { me, params, query }) {
           {},
           pageRows.map((e) => {
             if (e.group) return heading(e.group, false, e.end);
-            const notes = (e.notices || []).length;
+            const notes = e.status !== "flagged" && (e.notices || []).length;
             const merchantMeta = [e.settlementEvidence?.service_period, e.merchantKo && e.merchantKo !== e.merchant ? e.merchant : null,
               e.orderNumber ? `#${e.orderNumber}` : null].filter(Boolean).join(" · ");
             return h(
@@ -391,6 +426,7 @@ export function renderEntries(el, { me, params, query }) {
                 { class: "cell-merchant" },
                 h("div", { class: "cell-main", title: e.settlementEvidence?.beneficiaries?.join(", ") || e.merchantKo || e.merchant || null }, benefitLabel(e) || e.settlementEvidence?.payee || e.merchantKo || e.merchant || "—", notes ? h("span", { class: "dot-note", title: `알림 ${notes}건` }) : null),
                 merchantMeta ? h("div", { class: "cell-sub", title: merchantMeta }, merchantMeta) : null,
+                reviewBadge(e),
               ),
               h("td", {}, e.account ? h("span", { class: "clip clip-account", title: e.account }, e.account) : h("span", { class: "text-warn" }, "계정 미분류")),
               h("td", { class: "cell-sub" }, h("span", { class: "clip clip-doc", title: DOC_TYPE[e.docType] || e.docType || null }, DOC_TYPE[e.docType] || e.docType || "—")),
@@ -421,6 +457,8 @@ export function renderEntries(el, { me, params, query }) {
           });
           card.className += memberClass(e);
           card.querySelector(".receipt-card-meta").prepend(marker(e));
+          const reason = reviewBadge(e);
+          if (reason) card.querySelector(".receipt-card-open").append(reason);
           return card;
         }))),
     );
@@ -1136,8 +1174,16 @@ function detailForm(e, me, readOnly = false) {
   if (e.sampleBatch) banners.push(banner("info", "file", "검수 표본", "정산 지급 합계에서 제외됩니다."));
   if (e.ineligibleAmount > 0)
     banners.push(banner("bad", "alert", "한도 초과 — 비적격", `분기 한도를 넘어 ${money(e.ineligibleAmount, cur)} 가 비적격 처리되었습니다(적격 ${money(e.eligibleAmount, cur)}). 제출은 가능합니다.`));
-  for (const f of (e.flags || []).filter((x) => x.ruleId !== "ai-policy")) banners.push(banner(f.severity === "error" ? "bad" : "warn", "alert", f.severity === "error" ? "검증 오류" : "검토 필요", f.message));
+  const reason = reviewReason(e);
+  const covered = new Set();
+  for (const f of e.flags || []) {
+    if (f.ruleId === "ai-policy" || f.resolvedAt) continue;
+    covered.add(f.message);
+    if (reason?.confirmed && f.ruleId === "source-review" && f.severity !== "error") continue;
+    banners.push(banner(f.severity === "error" ? "bad" : "warn", "alert", f.severity === "error" ? "검증 오류" : "검토 필요", f.message));
+  }
   for (const n of e.notices || []) {
+    if (covered.has(n)) continue;
     if (n.startsWith("DATE_OUT_OF_PERIOD:") && e.flags?.some(f => f.ruleId === "date-range")) continue;
     const p = noticeParts(n);
     banners.push(banner(p.tone === "bad" ? "bad" : p.tone === "warn" ? "warn" : "info", "info", p.label, p.text));
@@ -1160,14 +1206,23 @@ function detailForm(e, me, readOnly = false) {
     ed ? h("span", { class: "detail-amount-edit" }, amountEditNote(e, { long: true }),
       h("span", { class: "muted small" }, `${editor} 수정 · ${dateTime(ed.at)}`)) : null);
 
+  const reasonSlot = h("div", {class:"review-slot"}, reviewPanel(reason));
   const items = e.lineItems || [];
   const node = h(
     "div",
     { class: "detail-form" },
     amountHead,
+    reasonSlot,
     showReport ? expenseFacts(e) : flowDiagram(e),
     isCoreAccount(e.account) ? coverageCard(e.quarter, { branch:e.branchId, account:e.account,
-      person:sharedEntry(e) ? "shared" : e.correspondentId }) : null,
+      person:sharedEntry(e) ? "shared" : e.correspondentId,
+      onData: data => {
+        const statementIssue = statementIssues(data, [e], e.branchId, e.quarter).get(e.id);
+        if (statementIssue && !reason?.confirmed) {
+          const panel = reviewPanel(reviewReason({...e, statementIssue}));
+          if (panel) reasonSlot.replaceChildren(panel);
+        }
+      } }) : null,
     showReport ? null : aiGatePanel(e.aiGate, me.role === "staff" ? "staff" : "reviewer"),
     banners.length ? h("div", { class: "banners" }, banners) : null,
     h("details", {class:"entry-base", open: !showReport || editable},

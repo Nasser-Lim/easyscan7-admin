@@ -1,8 +1,8 @@
-import { api } from "../api.js?v=2908d6e";
-import { branchFlag } from "../branchicons.js?v=2908d6e";
+import { api } from "../api.js?v=a51adfa";
+import { branchFlag } from "../branchicons.js?v=a51adfa";
 import { BRANCH, CORRESPONDENTS, branchCorrespondents, chip, clear, confirmDialog, correspondentName, empty, errorText, field, h, icon,
-  coreOnlyBranch, select, spinner, toast, updateCatalog } from "../ui.js?v=2908d6e";
-import { pageHeader } from "./shell.js?v=2908d6e";
+  coreOnlyBranch, select, spinner, toast, updateCatalog } from "../ui.js?v=a51adfa";
+import { pageHeader } from "./shell.js?v=a51adfa";
 
 const control = (attrs) => h("input", { class: "input", ...attrs });
 const button = (label, action, primary = false) => h("button", {

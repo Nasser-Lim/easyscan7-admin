@@ -1,5 +1,6 @@
 // 저장·선택·결재 단위는 개별 거래다. 파일 표시는 필터가 끝난 거래로만 만든다.
-import { chip, h, icon, isCoreAccount, money, statusChip } from "./ui.js?v=2908d6e";
+import { chip, h, icon, isCoreAccount, money, statusChip } from "./ui.js?v=a51adfa";
+import { reviewCounts } from "./reviewreason.js?v=a51adfa";
 
 export function fileGroups(entries, scope = entries) {
   return groupRows(entries, scope, null);
@@ -63,6 +64,7 @@ export function fileHeading(group, {partial = false, filtered = false, bundle = 
     h("span", {class: "ef-name"}, h("strong", {title: name}, name),
       h("span", {class: "ef-meta"}, location || accounts.join(" · "), bundle ? null : [icon("receipt"), `${current.length}건`],
         people.size ? [icon("user"), `${people.size}명`] : null,
+        bundle ? reviewCounts(current) : null,
         partial ? chip("일부 누락", "warn") : null, missing ? chip(`금액 미확인 ${missing}`, "warn") : null,
         group.kind === "expense" ? null : states.size === 1 ? statusChip(current[0].status) : review ? chip(`검토 ${review}`, "warn") : null)),
     h("span", {class: "ef-total"}, h("small", {}, filtered ? "조회 소계" : partial || missing ? "판독 소계" : location ? "계정 합계" : "증빙 합계"),
