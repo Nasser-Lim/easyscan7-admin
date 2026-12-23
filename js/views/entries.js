@@ -1,29 +1,29 @@
-import { coverageCard } from "./coverage.js?v=a51adfa";
-import { reviewBadge, reviewCounts, reviewPanel, reviewReason } from "../reviewreason.js?v=a51adfa";
-import { statementIssues } from "../reviewrules.js?v=a51adfa";
+import { coverageCard } from "./coverage.js?v=06f8e68";
+import { reviewBadge, reviewCounts, reviewPanel, reviewReason } from "../reviewreason.js?v=06f8e68";
+import { statementIssues } from "../reviewrules.js?v=06f8e68";
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=a51adfa";
-import { pdfPreview } from "../pdfviewer.js?v=a51adfa";
-import { validBox, markPhoto } from "../amountmark.js?v=a51adfa";
+import { api } from "../api.js?v=06f8e68";
+import { pdfPreview } from "../pdfviewer.js?v=06f8e68";
+import { validBox, markPhoto } from "../amountmark.js?v=06f8e68";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   bulkProgressDialog, confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=a51adfa";
+} from "../ui.js?v=06f8e68";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=a51adfa";
-import { aiGatePanel } from "../aigate.js?v=a51adfa";
-import { branchFlag } from "../branchicons.js?v=a51adfa";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=a51adfa";
-import { entryFilters, matchesAccount, REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS } from "../entryfilters.js?v=a51adfa";
-import { createPager } from "../pager.js?v=a51adfa";
-import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=a51adfa";
-import { sharedEntry } from "../ui.js?v=a51adfa";
-import { compactFlow, flowDiagram } from "../flow.js?v=a51adfa";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=a51adfa";
-import { refreshInboxBadge } from "./inbox.js?v=a51adfa";
-import { pageHeader } from "./shell.js?v=a51adfa";
+  savedDateRange, unitName } from "../period.js?v=06f8e68";
+import { aiGatePanel } from "../aigate.js?v=06f8e68";
+import { branchFlag } from "../branchicons.js?v=06f8e68";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=06f8e68";
+import { entryFilters, matchesAccount, REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS } from "../entryfilters.js?v=06f8e68";
+import { createPager } from "../pager.js?v=06f8e68";
+import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=06f8e68";
+import { sharedEntry } from "../ui.js?v=06f8e68";
+import { compactFlow, flowDiagram } from "../flow.js?v=06f8e68";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=06f8e68";
+import { refreshInboxBadge } from "./inbox.js?v=06f8e68";
+import { pageHeader } from "./shell.js?v=06f8e68";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_OPTIONS = [["", "전체 상태"], ["writing", "작성중"], ["review", "결재 대기"],
@@ -116,6 +116,7 @@ export function renderEntries(el, { me, params, query }) {
     if (changed) paint();
   }
   const selected = new Set();
+  let reasonFilter = "";
   const expanded = new Set();
 
   const linkedPeriod = query.get("period");
@@ -260,7 +261,13 @@ export function renderEntries(el, { me, params, query }) {
   }
 
   function paint() {
-    const filters = entryFilters(matchingRows(), state);
+    const filters = entryFilters(matchingRows(), state, reasonFilter);
+    const reasonButtons = reviewCounts(filters.forReasons || filters.list, {active:reasonFilter, select(value, clicked) {
+      reasonFilter = value;
+      pager.reset();
+      paint();
+      tableWrap.querySelector(`button[data-kind="${clicked}"]`)?.focus({preventScroll:true});
+    }});
     personPresets?.paint(filters.forPeople, state.person);
     for (const { value, label, count, button } of accountButtons) {
       count.textContent = filters.countAccount(value).toLocaleString("ko-KR");
@@ -304,7 +311,9 @@ export function renderEntries(el, { me, params, query }) {
     paintBulk();
     clear(pagerBox);
     if (!list.length) {
-      clear(tableWrap).append(rows.length ? empty("조건에 맞는 증빙이 없습니다", "필터를 바꿔 보세요.") : empty(`${state.period ? periodCaption(state.period) : "등록된"} 증빙이 없습니다`));
+      clear(tableWrap);
+      if (reasonButtons) tableWrap.append(h("div", {class:"entry-summary"}, h("strong", {}, "증빙 0건"), reasonButtons));
+      tableWrap.append(rows.length ? empty("조건에 맞는 증빙이 없습니다", "필터를 바꿔 보세요.") : empty(`${state.period ? periodCaption(state.period) : "등록된"} 증빙이 없습니다`));
       return;
     }
     const groups = entryGroups(list, rows, periodOfEntry);
@@ -382,7 +391,7 @@ export function renderEntries(el, { me, params, query }) {
         groups.length > bundles ? h("span", {}, icon("file"), `단건 ${groups.length - bundles}건`) : null,
         bundles > expenses ? h("span", {class:"file-count"}, icon("layers"), `파일 묶음 ${bundles-expenses}개`) : null,
         expenses ? h("span", {class:"expense-count"}, icon("receipt"), `실비 묶음 ${expenses}개`) : null,
-        reviewCounts(list)),
+        reasonButtons),
       h(
         "table",
         { class: "table table-entries receipt-list" },

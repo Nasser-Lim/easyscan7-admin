@@ -2359,6 +2359,12 @@ body .detail-amount .amount-value {font-size:24px}
 .review-accounting { --reason-ink:#5438a6; --reason-bg:#f3f0ff; --reason-line:#d6cbff }
 .review-counts, .entry-summary .review-counts { display:flex; flex-wrap:wrap; gap:5px; min-width:0 }
 .entry-summary .review-counts { grid-column:1/-1 }
+.entry-summary button.review-tag { cursor:pointer; min-height:32px; padding:4px 10px; font-family:inherit }
+.entry-summary button.review-tag:hover { border-color:var(--reason-ink) }
+.entry-summary button.review-tag:focus-visible { outline:2px solid var(--reason-ink); outline-offset:2px }
+.entry-summary button.review-tag[aria-pressed=true] { background:var(--reason-ink); border-color:var(--reason-ink); color:white }
+.entry-summary button.review-tag[aria-pressed=true] :is(b,.ic) { color:inherit; background:transparent }
+@media (pointer:coarse) { .entry-summary button.review-tag { min-height:40px } }
 .review-tag, .entry-summary span.review-tag {
   display:inline-flex; width:fit-content; align-items:center; gap:4px; vertical-align:middle;
   color:var(--reason-ink); background:var(--reason-bg); border:1px solid var(--reason-line);

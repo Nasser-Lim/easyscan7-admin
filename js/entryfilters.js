@@ -1,5 +1,6 @@
-import { IN_REVIEW, WRITING_STATUSES, NON_REVIEW_ACCOUNT_LABEL, isCoreAccount } from "./ui.js?v=a51adfa";
-import { matchesPerson } from "./personfilter.js?v=a51adfa";
+import { IN_REVIEW, WRITING_STATUSES, NON_REVIEW_ACCOUNT_LABEL, isCoreAccount } from "./ui.js?v=06f8e68";
+import { matchesPerson } from "./personfilter.js?v=06f8e68";
+import { reviewReason } from "./reviewreason.js?v=06f8e68";
 
 export const REVIEW_ACCOUNTS = Symbol("결재 대상 전체");
 export const NON_REVIEW_ACCOUNTS = Symbol(NON_REVIEW_ACCOUNT_LABEL);
@@ -11,7 +12,12 @@ export function matchesAccount(filter, account) {
 }
 
 // 각 프리셋은 자기 조건만 제외한다. 목록과 계정 건수는 같은 상태 필터를 공유한다.
-export function entryFilters(rows, state) {
+export function entryFilters(rows, state, reason = "") {
+  if (reason) {
+    const base = entryFilters(rows, state);
+    const matching = rows.filter(e => reviewReason(e)?.kind === reason);
+    return {...entryFilters(matching, state), forReasons:base.list};
+  }
   const group = state.status === "writing" ? WRITING_STATUSES : state.status === "review" ? IN_REVIEW : null;
   const byStatus = rows.filter(e => !state.status || (group ? group.has(e.status) : e.status === state.status));
   const person = e => matchesPerson(e, state);

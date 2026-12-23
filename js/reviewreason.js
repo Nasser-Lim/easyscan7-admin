@@ -1,5 +1,5 @@
-import { h, icon } from "./ui.js?v=a51adfa";
-import { automaticReview } from "./reviewrules.js?v=a51adfa";
+import { h, icon } from "./ui.js?v=06f8e68";
+import { automaticReview } from "./reviewrules.js?v=06f8e68";
 
 const kinds = {
   source: { label: "원본 판독 오류", short: "판독 오류", icon: "scanReview", action: "원본과 판독한 금액·날짜를 대조해 주세요." },
@@ -18,24 +18,29 @@ export function reviewReason(e) {
   return result && { ...kinds[result.kind], ...result };
 }
 
-function badge(reason, count) {
-  return h("span", {class: "review-tag review-" + reason.kind,
+function badge(reason, count, filter) {
+  const active = filter?.active === reason.kind;
+  return h(filter ? "button" : "span", {class: "review-tag review-" + reason.kind,
+    ...(filter ? {type:"button", "aria-pressed":String(active), "data-kind":reason.kind,
+      onclick:() => filter.select(active ? "" : reason.kind, reason.kind)} : {}),
     title: [reason.label, reason.detail].filter(Boolean).join(" · "),
-    "aria-label": reason.label + (count ? " " + count + "건" : "")},
-    icon(reason.icon), reason.short, count ? h("b", {}, count + "건") : null);
+    "aria-label": reason.label + (count != null ? " " + count + "건" : "")},
+    icon(reason.icon), reason.short, count != null ? h("b", {}, count + "건") : null,
+    active ? icon("x") : null);
 }
 export function reviewBadge(e) {
   const reason = reviewReason(e);
   return reason && badge(reason);
 }
-export function reviewCounts(rows) {
+export function reviewCounts(rows, filter) {
   const counts = new Map();
   for (const e of rows) {
     const r = reviewReason(e);
     if (r) counts.set(r.kind, (counts.get(r.kind) || 0) + 1);
   }
+  if (filter?.active && !counts.has(filter.active)) counts.set(filter.active, 0);
   return counts.size ? h("span", {class: "review-counts"}, Object.keys(kinds).filter(k => counts.has(k))
-    .map(k => badge({ ...kinds[k], kind: k }, counts.get(k)))) : null;
+    .map(k => badge({ ...kinds[k], kind: k }, counts.get(k), filter))) : null;
 }
 export function reviewPanel(reason) {
   if (!reason) return null;
