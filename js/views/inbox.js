@@ -1,16 +1,17 @@
 // 결재함 — 내 역할이 처리할 단계의 증빙(전 지국). 건별 또는 선택한 여러 건을 결재한다.
-import { api } from "../api.js?v=06f8e68";
+import { api } from "../api.js?v=6b95693";
 import {
   BRANCH, ELIGIBILITY, personText, REVIEW_OUTCOME, ROLE, amountEditNote, chip, clear, confirmDialog, dateText, dateTime, displayTeamName, empty, errorText, h, icon, metricTile, mobileDisclosure, mobileReceiptCard, money,
   bulkProgressDialog, promptDialog, quarterLabel, resubmittedBadge, select, sharedEntry, spinner, statusChip,
-} from "../ui.js?v=06f8e68";
-import { isPeriodOf, periodOfEntry, periodControls, savedDateRange, unitName } from "../period.js?v=06f8e68";
-import { aiGateMark } from "../aigate.js?v=06f8e68";
-import { compactFlow } from "../flow.js?v=06f8e68";
-import { createPager } from "../pager.js?v=06f8e68";
-import { openDrawer, personCell } from "./entries.js?v=06f8e68";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=06f8e68";
-import { pageHeader, setNavBadge } from "./shell.js?v=06f8e68";
+} from "../ui.js?v=6b95693";
+import { isPeriodOf, periodOfEntry, periodControls, savedDateRange, unitName } from "../period.js?v=6b95693";
+import { aiGateMark } from "../aigate.js?v=6b95693";
+import { compactFlow } from "../flow.js?v=6b95693";
+import { createPager } from "../pager.js?v=6b95693";
+import { openDrawer, personCell } from "./entries.js?v=6b95693";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=6b95693";
+import { pageHeader, setNavBadge } from "./shell.js?v=6b95693";
+import { bulkExclusion } from "../inboxselection.js?v=6b95693";
 
 const ROLE_GUIDE = {
   imc: "제출된 증빙을 원본과 대조해 적격 / 비적격으로 분류합니다. 적격은 바로 결재 완료되고, 비적격(사유 필수)은 국제부장 전결로 올라갑니다.",
@@ -36,10 +37,6 @@ const BULK = {
     RETURN,
   ] },
 };
-
-// AI가 정책 위반 여부를 판단하지 못한 증빙 — 전체 선택·일괄 결재에서 빼고 상세에서 한 건씩 결재한다(2026-12-03 회의, 서버도 막는다)
-const AI_HOLD = new Set(["uncertain", "error"]);
-const aiHold = (e) => e.aiGate?.stale || AI_HOLD.has(e.aiGate?.verdict);
 
 // 결재 판단에 필요한 사유 한 줄 — 보도BIZ팀의 비적격 사유, 지국 소명, AI 위반 근거, 한도 초과
 function reasonParts(e) {
@@ -158,7 +155,7 @@ export function renderInbox(el, { me }) {
   }
 
   const canAct = (e) => Boolean(BULK[e.status]?.roles.includes(me.role));
-  const bulkable = (e) => canAct(e) && !aiHold(e);
+  const bulkable = (e) => canAct(e) && !bulkExclusion(e);
 
   function paint() {
     const list = rows.filter((e) => matchesPerson(e, { branch: branchFilter, person: personFilter }));
@@ -180,15 +177,19 @@ export function renderInbox(el, { me }) {
     paintBulk();
     clear(pagerBox);
     if (!list.length) {
+      holdNote.hidden = true;
       clear(tableWrap).append(empty("결재할 증빙이 없습니다"));
       return;
     }
     const pageRows = pager.slice(list); // 선택은 쪽을 넘어서도 유지, '전체 선택'은 지금 보이는 쪽만
     pagerBox.append(pager.node(list.length));
     const canBulk = pageRows.filter(bulkable);
-    const held = list.filter((e) => canAct(e) && aiHold(e)).length;
-    holdNote.hidden = !held;
-    holdNote.replaceChildren(icon("shield"), h("span", {}, `AI 판단 보류 ${held}건은 전체 선택·일괄 결재에서 빠집니다. 증빙을 열어 한 건씩 결재하세요.`));
+    const exclusions = ["한도 초과", "AI 판단 보류"].map(reason => {
+      const count = list.filter(e => canAct(e) && bulkExclusion(e) === reason).length;
+      return count ? `${reason} ${count}건` : "";
+    }).filter(Boolean);
+    holdNote.hidden = !exclusions.length;
+    holdNote.replaceChildren(icon("shield"), h("span", {}, `${exclusions.join(" · ")}은 전체 선택·일괄 결재에서 빠집니다. 증빙을 열어 한 건씩 결재하세요.`));
     const selectAll = () => {
       const all = h("input", { type: "checkbox", class: "check", "aria-label": "이 페이지 전체 선택", disabled: !canBulk.length });
       all.checked = canBulk.length > 0 && canBulk.every((e) => selected.has(e.id));
@@ -199,9 +200,9 @@ export function renderInbox(el, { me }) {
       return all;
     };
     const selectOne = (e) => {
-      const hold = canAct(e) && aiHold(e);
-      const cb = h("input", { type: "checkbox", class: "check", "aria-label": hold ? "AI 판단 보류 — 개별 결재" : "선택", disabled: !bulkable(e),
-        title: hold ? "AI 판단 보류 증빙은 상세에서 한 건씩 결재합니다" : null });
+      const reason = canAct(e) && bulkExclusion(e);
+      const cb = h("input", { type: "checkbox", class: "check", "aria-label": reason ? `${reason} — 개별 결재` : "선택", disabled: !bulkable(e),
+        title: reason ? `${reason} 증빙은 상세에서 한 건씩 결재합니다` : null });
       cb.checked = selected.has(e.id);
       cb.addEventListener("click", (ev) => ev.stopPropagation());
       cb.addEventListener("change", () => ((cb.checked ? selected.add(e.id) : selected.delete(e.id)), paint()));
@@ -264,11 +265,9 @@ export function renderInbox(el, { me }) {
     const stage = picked[0]?.status;
     if (!stage || picked.some((e) => e.status !== stage)) return;
     bulk.classList.add("show");
-    const overLimit = stage === "submitted" && picked.some((e) => e.ineligibleAmount > 0);
     bulk.append(
       h("div", { class: "inbox-bulk-selection" },
-        h("span", {}, h("b", {}, `${picked.length}건`), ` 선택 · ${amountSummary(picked)}`),
-        overLimit ? h("small", {}, "적격 판정은 한도 초과 증빙의 선택을 해제한 뒤 진행하세요.") : null),
+        h("span", {}, h("b", {}, `${picked.length}건`), ` 선택 · ${amountSummary(picked)}`)),
       h(
         "div",
         { class: "bulk-actions" },
@@ -276,7 +275,7 @@ export function renderInbox(el, { me }) {
         BULK[stage].actions.map((action) => h("button", {
           class: `btn btn-${action.primary ? "primary" : action.danger ? "danger" : "ghost"} btn-sm`,
           type: "button",
-          disabled: reviewing || (overLimit && action.body.eligibility === "eligible"),
+          disabled: reviewing,
           onclick: () => bulkReview(picked, action),
         }, icon(action.icon), h("span", {}, action.label))),
       ),

@@ -1,5 +1,5 @@
-import { api } from "../api.js?v=06f8e68";
-import { h, icon, money, quarterLabel } from "../ui.js?v=06f8e68";
+import { api } from "../api.js?v=6b95693";
+import { h, icon, money, quarterLabel } from "../ui.js?v=6b95693";
 
 function exceptions(audit) {
   if (!audit) return null;
