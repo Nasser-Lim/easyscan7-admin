@@ -1,15 +1,15 @@
-import { coverageCard } from "./coverage.js?v=6b95693";
+import { coverageCard } from "./coverage.js?v=ab00951";
 // 정산 출력 — 정산 기간(월/분기)의 정산 대상 증빙으로 재무팀 정산 양식(엑셀)과 증빙 묶음 PDF 를 내려받는다.
 // 지국 담당자용 정산 요청서와 본사 정산내역서를 내려받는다.
 //   · 결재 대상(취재비·경상비·차량유지비): 최종 결재 완료분 → 세부내역 시트
 //   · 기타 계정: 보관(제출 완료)분 → 정산서 시트에 계정별 합계
-import { s } from "../charts.js?v=6b95693";
-import { api } from "../api.js?v=6b95693";
-import { branchFlag } from "../branchicons.js?v=6b95693";
-import { getPeriod, periodCaption, periodControls, savedDateRange } from "../period.js?v=6b95693";
+import { s } from "../charts.js?v=ab00951";
+import { api } from "../api.js?v=ab00951";
+import { branchFlag } from "../branchicons.js?v=ab00951";
+import { getPeriod, periodCaption, periodControls, savedDateRange } from "../period.js?v=ab00951";
 import { BRANCH, NON_REVIEW_ACCOUNT_LABEL, OTHER_ACCOUNTS, clear, errorText, field, h, icon,
-  money, newYorkOtherAccounts, select, spinner, toast, visibleCorrespondents } from "../ui.js?v=6b95693";
-import { pageHeader } from "./shell.js?v=6b95693";
+  money, newYorkOtherAccounts, select, spinner, toast, visibleCorrespondents, hasSharedScope } from "../ui.js?v=ab00951";
+import { pageHeader } from "./shell.js?v=ab00951";
 
 const ACCOUNT_ORDER = ["취재비", "경상비", "차량유지비"];
 const SHEET = { 취재비: "취재비", 경상비: "지국경상비", 차량유지비: "차량유지비" };
@@ -27,8 +27,8 @@ export function renderSettle(el, { me }) {
   const visible = visibleCorrespondents(me);
   const branches = [...new Set(visible.map((p) => p.branchId))];
   const people = branches.flatMap((branchId) => [
-    ...(!isStaff ? [{ id: "all", branchId, name: "전체 정산", scope: "all" }] : []),
-    { id: "shared", branchId, name: "지국 공용", scope: "shared" },
+    ...(!isStaff && hasSharedScope(branchId) ? [{ id: "all", branchId, name: "전체 정산", scope: "all" }] : []),
+    ...(hasSharedScope(branchId) ? [{ id: "shared", branchId, name: "지국 공용", scope: "shared" }] : []),
     ...visible.filter((p) => p.branchId === branchId),
   ]);
   let picked = (isStaff && people.find((person) => person.id === me.correspondentId)) || people[0] || { id: me.correspondentId, branchId: me.branchId };
@@ -159,7 +159,7 @@ export function renderSettle(el, { me }) {
       h("tbody", {}, rows));
 
     const notes = [];
-    if (isStaff && p.correspondentId && p.correspondentId !== "shared") {
+    if (isStaff && hasSharedScope(p.branchId) && p.correspondentId && p.correspondentId !== "shared") {
       notes.push(note("info", "공용 경상비", "상단 ‘지국 공용’에서 별도로 출력합니다."));
     }
     if (p.planError) notes.push(note("warn", "배분 확인", p.planError));

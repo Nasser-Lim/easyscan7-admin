@@ -1,29 +1,29 @@
-import { coverageCard } from "./coverage.js?v=6b95693";
-import { reviewBadge, reviewCounts, reviewPanel, reviewReason } from "../reviewreason.js?v=6b95693";
-import { statementIssues } from "../reviewrules.js?v=6b95693";
+import { coverageCard } from "./coverage.js?v=ab00951";
+import { reviewBadge, reviewCounts, reviewPanel, reviewReason } from "../reviewreason.js?v=ab00951";
+import { statementIssues } from "../reviewrules.js?v=ab00951";
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=6b95693";
-import { pdfPreview } from "../pdfviewer.js?v=6b95693";
-import { validBox, markPhoto } from "../amountmark.js?v=6b95693";
+import { api } from "../api.js?v=ab00951";
+import { pdfPreview } from "../pdfviewer.js?v=ab00951";
+import { validBox, markPhoto } from "../amountmark.js?v=ab00951";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   bulkProgressDialog, confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=6b95693";
+} from "../ui.js?v=ab00951";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=6b95693";
-import { aiGatePanel } from "../aigate.js?v=6b95693";
-import { branchFlag } from "../branchicons.js?v=6b95693";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=6b95693";
-import { entryFilters, matchesAccount, REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS } from "../entryfilters.js?v=6b95693";
-import { createPager } from "../pager.js?v=6b95693";
-import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=6b95693";
-import { sharedEntry } from "../ui.js?v=6b95693";
-import { compactFlow, flowDiagram } from "../flow.js?v=6b95693";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=6b95693";
-import { refreshInboxBadge } from "./inbox.js?v=6b95693";
-import { pageHeader } from "./shell.js?v=6b95693";
+  savedDateRange, unitName } from "../period.js?v=ab00951";
+import { aiGatePanel } from "../aigate.js?v=ab00951";
+import { branchFlag } from "../branchicons.js?v=ab00951";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=ab00951";
+import { entryFilters, matchesAccount, REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS } from "../entryfilters.js?v=ab00951";
+import { createPager } from "../pager.js?v=ab00951";
+import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=ab00951";
+import { sharedEntry } from "../ui.js?v=ab00951";
+import { compactFlow, flowDiagram } from "../flow.js?v=ab00951";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=ab00951";
+import { refreshInboxBadge } from "./inbox.js?v=ab00951";
+import { pageHeader } from "./shell.js?v=ab00951";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_OPTIONS = [["", "전체 상태"], ["writing", "작성중"], ["review", "결재 대기"],
@@ -40,8 +40,10 @@ function correspondentPresets(people, current) {
   const selection = h("span", { class: "entry-preset-selection" }, correspondentName(current));
   const choices = [
     { id: "", name: "전체", symbol: "list" },
-    { id: "shared", name: "지국 공용", symbol: "home" },
-    ...CORRESPONDENTS,
+    ...Object.keys(BRANCH).flatMap(branchId => [
+      ...branchCorrespondents(branchId),
+      ...(branchCorrespondents(branchId).length > 1 ? [{id:"shared:" + branchId, branchId, name:"지국 공용", symbol:"home"}] : []),
+    ]),
     { id: "none", name: "미지정", symbol: "user" },
   ].map(({ id, name, branchId, symbol }) => {
     const count = h("b", { class: "person-count" });
@@ -52,10 +54,13 @@ function correspondentPresets(people, current) {
       onclick: () => people.selectPerson(people.get().person === id ? "" : id),
     }, h("span", {}, branch ? branchFlag(branchId) : icon(symbol), branch || "전체 지국"),
     h("strong", {}, name), count);
-    return { id, name, branch, count, button };
+    return { id, name, branch, branchId, count, button };
   });
   const panel = h("div", { class: "person-presets", role: "group", "aria-label": "특파원 빠른 필터" },
-    choices.map(item => item.button));
+    h("div", {class:"person-bureau-group person-bureau-all"}, choices.filter(c => !c.branchId).map(c => c.button)),
+    Object.keys(BRANCH).map(branchId => h("div", {class:"person-bureau-group" + (branchCorrespondents(branchId).length > 1 ? " person-bureau-multiple" : "")},
+      h("span", {class:"person-bureau-heading"}, branchFlag(branchId), BRANCH[branchId]),
+      h("div", {class:"person-bureau-options"}, choices.filter(c => c.branchId === branchId).map(c => c.button)))));
   const section = h("div", { class: "entry-preset-section" },
     mobileDisclosure(["특파원별", selection], panel, "entry-person-presets"), panel);
   function paint(items, selected) {
@@ -656,6 +661,7 @@ export function renderEntries(el, { me, params, query }) {
 // 제출 전 확인(G1) — 인식 오류를 놓치지 않게 금액·사용일·가맹점을 크게 보여 주고 1차 책임을 알린다
 // 목록의 지국 · 특파원 칸 — 지국(국기)과 특파원 이름 두 줄. 특파원이 없으면 '특파원 미지정' 경고
 export function personCell(branchId, correspondentId) {
+  if (branchCorrespondents(branchId).length === 1) correspondentId = branchCorrespondents(branchId)[0].id;
   const name = correspondentId === "shared" ? "지국 공용" : correspondentName(correspondentId);
   return h("div", { class: "person-cell" },
     h("div", { class: "cell-main branch-name" }, branchFlag(branchId), BRANCH[branchId] || branchId || "—"),

@@ -1,8 +1,8 @@
-import { api } from "../api.js?v=6b95693";
-import { branchFlag } from "../branchicons.js?v=6b95693";
-import { BRANCH, CORRESPONDENTS, branchCorrespondents, chip, clear, confirmDialog, correspondentName, empty, errorText, field, h, icon,
-  coreOnlyBranch, select, spinner, toast, updateCatalog } from "../ui.js?v=6b95693";
-import { pageHeader } from "./shell.js?v=6b95693";
+import { api } from "../api.js?v=ab00951";
+import { branchFlag } from "../branchicons.js?v=ab00951";
+import { BRANCH, CORRESPONDENTS, branchCorrespondents, hasSharedScope, chip, clear, confirmDialog, correspondentName, empty, errorText, field, h, icon,
+  coreOnlyBranch, select, spinner, toast, updateCatalog } from "../ui.js?v=ab00951";
+import { pageHeader } from "./shell.js?v=ab00951";
 
 const control = (attrs) => h("input", { class: "input", ...attrs });
 const button = (label, action, primary = false) => h("button", {
@@ -186,7 +186,7 @@ export function renderBureau(el, { me }) {
             editable ? h("th", { "aria-label": "계정 관리" }) : null)),
           h("tbody", {}, accounts.map((row) => h("tr", {},
             h("td", {}, h("span", { class: "branch-name" }, branchFlag(row.branch), BRANCH[row.branch]),
-              h("div", { class: personOf(row) ? "cell-sub" : "cell-sub text-warn" }, personOf(row) || "특파원 미지정 · 지국 공용")),
+              h("div", { class: personOf(row) ? "cell-sub" : "cell-sub text-warn" }, personOf(row) || (hasSharedScope(row.branch) ? "특파원 미지정 · 지국 공용" : branchCorrespondents(row.branch)[0]?.name || "담당자 미지정"))),
             h("td", {}, h("div", { class: "cell-main" }, row.displayName || row.email),
               row.displayName ? h("div", { class: "cell-sub" }, row.email) : null),
             h("td", {}, row.disabled ? "정지" : "활성"),

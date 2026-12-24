@@ -1,17 +1,17 @@
-import { coverageCard } from "./coverage.js?v=6b95693";
+import { coverageCard } from "./coverage.js?v=ab00951";
 // 증빙 업로드 — PDF·스크린샷 여러 개를 한 번에 올리면 AI 가 증빙으로 나눈다(POST /intake).
 // 적용 분기를 직접 고르거나 사용일로 자동 결정한다. 업로드 진행·처리 결과 보관은 uploadjob.js 가 맡는다.
 import {
   accountSelect, bytes, chip, clear, currentQuarter, errorText, field, h, icon, isCoreAccount, money, noticeParts, sharedAccount,
   quarterLabel, select, statusChip, tip, toast, branchCorrespondents,
-} from "../ui.js?v=6b95693";
-import { fileGroups, fileHeading } from "../evidencefile.js?v=6b95693";
-import { aiGateMark } from "../aigate.js?v=6b95693";
-import { api } from "../api.js?v=6b95693";
-import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=6b95693";
-import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=6b95693";
-import { limitsCard } from "./limits.js?v=6b95693";
-import { pageHeader } from "./shell.js?v=6b95693";
+} from "../ui.js?v=ab00951";
+import { fileGroups, fileHeading } from "../evidencefile.js?v=ab00951";
+import { aiGateMark } from "../aigate.js?v=ab00951";
+import { api } from "../api.js?v=ab00951";
+import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=ab00951";
+import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=ab00951";
+import { limitsCard } from "./limits.js?v=ab00951";
+import { pageHeader } from "./shell.js?v=ab00951";
 
 const MAX_FILES = 50;
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -107,12 +107,12 @@ export function renderUpload(el, { me, go }) {
     );
     const total = files.reduce((a, f) => a + f.size, 0);
     summary.textContent = files.length ? `${files.length}개 파일 · ${bytes(total)}` : "선택한 파일이 없습니다";
-    submit.disabled = busy || !files.length || !account.value || (person && !sharedAccount(account.value) && !person.value);
+    submit.disabled = busy || !files.length || !account.value || (person && !sharedAccount(account.value, me.branchId) && !person.value);
     uploadLabel.textContent = account.value === "급여조정표" ? "참고 자료 업로드" : "업로드·AI 판독";
     account.disabled = busy;
     appliedQuarter.disabled = busy;
-    if (person) person.disabled = busy || sharedAccount(account.value);
-    scopeBadge.replaceChildren(icon(sharedAccount(account.value) ? "home" : "user"), account.value ? (sharedAccount(account.value) ? "지국 공용" : "개인 정산") : "유형 선택");
+    if (person) person.disabled = busy || sharedAccount(account.value, me.branchId);
+    scopeBadge.replaceChildren(icon(sharedAccount(account.value, me.branchId) ? "home" : "user"), account.value ? (sharedAccount(account.value, me.branchId) ? "지국 공용" : "담당자 정산") : "유형 선택");
   }
   account.addEventListener("change", paint);
 
@@ -146,7 +146,7 @@ export function renderUpload(el, { me, go }) {
   submit.addEventListener("click", async () => {
     if (!files.length || isBusy() || !account.value) return;
     const picked = [...files];
-    const upload = startUpload(picked, account.value, appliedQuarter.value, sharedAccount(account.value) ? "" : person?.value || "");
+    const upload = startUpload(picked, account.value, appliedQuarter.value, sharedAccount(account.value, me.branchId) ? "" : person?.value || "");
     paint();
     files = await upload;
     if (queueSlot.isConnected) paint();

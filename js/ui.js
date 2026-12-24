@@ -93,6 +93,11 @@ export const CORRESPONDENTS = [
 ];
 export const correspondentName = (id) => CORRESPONDENTS.find((c) => c.id === id)?.name || "";
 export const branchCorrespondents = (branchId) => CORRESPONDENTS.filter((c) => c.branchId === branchId);
+export const hasSharedScope = (branchId) => branchCorrespondents(branchId).length > 1;
+export const entryCorrespondent = (e) => {
+  const people = branchCorrespondents(e.branchId);
+  return people.length === 1 ? people[0].id : e.correspondentId;
+};
 // 화면에서 고를 수 있는 특파원 — 특파원 계정은 자기 자신만, 예전 지국 공용 계정은 자기 지국, 본사는 운영 지국 전체
 export function visibleCorrespondents(me) {
   if (me.role === "staff") return me.correspondentId ? CORRESPONDENTS.filter((c) => c.id === me.correspondentId) : branchCorrespondents(me.branchId);
@@ -101,6 +106,7 @@ export function visibleCorrespondents(me) {
 // "워싱턴 · 이한석" — 특파원이 정해지지 않은 증빙은 "미지정"
 export function personText(branchId, correspondentId) {
   const branch = BRANCH[branchId] || branchId || "";
+  if (!hasSharedScope(branchId) && branchCorrespondents(branchId).length === 1) correspondentId = branchCorrespondents(branchId)[0].id;
   return `${branch} · ${correspondentId === "shared" ? "지국 공용" : correspondentName(correspondentId) || "특파원 미지정"}`;
 }
 export const ACCOUNTS = ["경상비", "취재비", "차량유지비"]; // 한도·AI 검증·결재 대상(세 계정)
@@ -119,8 +125,8 @@ const PARIS_OTHER_ACCOUNTS = [
 ];
 let bureauCatalog = null;
 const catalogs = {};
-export const sharedAccount = (a) => Boolean(a) && !["취재비", "차량유지비", "체재비", "사택임차료", "사택 임차료", "사택관리비", "사택 유틸비", "건강보험료", "통신비(사택)", "출장비", "본국휴가항공권", "특경비", "통신비(개인)"].includes(a);
-export const sharedEntry = (e) => e.costScope ? e.costScope === "shared" : sharedAccount(e.account);
+export const sharedAccount = (a, branch) => (!branch || hasSharedScope(branch)) && Boolean(a) && !["취재비", "차량유지비", "체재비", "사택임차료", "사택 임차료", "사택관리비", "사택 유틸비", "건강보험료", "통신비(사택)", "출장비", "본국휴가항공권", "특경비", "통신비(개인)"].includes(a);
+export const sharedEntry = (e) => (!e.branchId || hasSharedScope(e.branchId)) && (e.costScope ? e.costScope === "shared" : sharedAccount(e.account));
 export function updateCatalog(branch, accounts) {
   if (branch && accounts) catalogs[branch] = accounts;
   if (branch === "newyork" && accounts) bureauCatalog = accounts;

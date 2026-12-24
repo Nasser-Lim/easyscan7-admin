@@ -1,8 +1,8 @@
 // 홈과 증빙 업로드에서 같은 반응형 한도 카드를 사용한다.
-import { api } from "../api.js?v=6b95693";
-import { fxStrip, loadFx } from "../fx.js?v=6b95693";
-import { CORP_CARD_NOTE, clear, h, icon, money, sharedAccount, spinner, tip } from "../ui.js?v=6b95693";
-import { isDateRange, periodCaption } from "../period.js?v=6b95693";
+import { api } from "../api.js?v=ab00951";
+import { fxStrip, loadFx } from "../fx.js?v=ab00951";
+import { CORP_CARD_NOTE, clear, h, icon, money, sharedAccount, spinner, tip } from "../ui.js?v=ab00951";
+import { isDateRange, periodCaption } from "../period.js?v=ab00951";
 
 export function limitsCard(period) {
   const monthly = /^\d{4}-\d{2}$/.test(period);
@@ -31,13 +31,13 @@ function usage(pct) {
   return [h("span", { class: `pct pct-${toneOf(pct)}` }, `${pct.toFixed(0)}%`), h("span", { class: "meter", "aria-hidden": "true" }, fill)];
 }
 
-function budgetItem(label, data, currency, range, total = false) {
+function budgetItem(label, data, currency, range, total = false, branch) {
   const pct = pctOf(data.used, data.limit);
   const [percent, meter] = usage(pct);
   const hasLimit = !range && data.limit > 0;
   return h("li", { class: total ? "budget-item budget-total" : "budget-item" },
     h("div", { class: "budget-name" }, h("strong", {}, label),
-      !total && sharedAccount(label) ? h("span", { class: "scope-inline" }, icon("home"), "공용") : null,
+      !total && sharedAccount(label, branch) ? h("span", { class: "scope-inline" }, icon("home"), "공용") : null,
       hasLimit ? percent : null),
     h("div", { class: "budget-values" },
       h("strong", { "aria-label": "사용액 " + money(data.used, currency) }, money(data.used, currency)),
@@ -69,7 +69,7 @@ async function load(body, period, fxBar) {
     const note = h("p", { class: "limit-note" }, icon("info"), h("span", {}, CORP_CARD_NOTE));
     const totals = { used, limit, ineligible: inel, count: sum("count"), fxCount: sum("fxCount") };
     body.append(h("ul", { class: "budget-grid", "aria-label": range ? "계정별 사용액" : "계정별 사용액과 한도" },
-      rows.map(([acc, data]) => budgetItem(acc, data, cur, range)),
+      rows.map(([acc, data]) => budgetItem(acc, data, cur, range, false, u.branchId)),
       rows.length > 1 ? budgetItem("합계", totals, cur, range, true) : null), note);
   } catch {
     clear(body);

@@ -1,8 +1,8 @@
 // 정산 기간 — 정산 방식(월별/분기별, 서버 설정 /settings/settlement)에 맞춰 기간을 고른다.
 // 분기 '2026Q4', 월 '2026-10'. 기간 선택과 복원에 같은 범위를 사용한다.
 // 조회·출력 화면에서 고른 값은 이 탭에서 기억한다.
-import { api } from "./api.js?v=6b95693";
-import { currentQuarter, h, quarterLabel, quarterOf } from "./ui.js?v=6b95693";
+import { api } from "./api.js?v=ab00951";
+import { currentQuarter, h, quarterLabel, quarterOf } from "./ui.js?v=ab00951";
 
 const KEY = "es7.period";
 const RANGE_KEY = "es7.period.range";

@@ -1,9 +1,9 @@
-import { api } from "../api.js?v=6b95693";
-import { branchFlag, branchIcon } from "../branchicons.js?v=6b95693";
-import { limitBar, s } from "../charts.js?v=6b95693";
-import { getPeriod, isDateRange, periodCaption, periodControls, savedDateRange } from "../period.js?v=6b95693";
-import { ACCOUNTS, BRANCH, correspondentName, clear, errorText, h, icon, money, spinner } from "../ui.js?v=6b95693";
-import { pageHeader } from "./shell.js?v=6b95693";
+import { api } from "../api.js?v=ab00951";
+import { branchFlag, branchIcon } from "../branchicons.js?v=ab00951";
+import { limitBar, s } from "../charts.js?v=ab00951";
+import { getPeriod, isDateRange, periodCaption, periodControls, savedDateRange } from "../period.js?v=ab00951";
+import { ACCOUNTS, BRANCH, correspondentName, clear, errorText, h, icon, money, spinner } from "../ui.js?v=ab00951";
+import { pageHeader } from "./shell.js?v=ab00951";
 
 export const LIVE_BRANCHES = Object.keys(BRANCH);
 const colors = { 경상비: "#235db9", 취재비: "#087f79", 차량유지비: "#8860be" };
@@ -17,7 +17,7 @@ function draw(el, period) {
   const grid = h("div", { class: "hq-grid" });
   el.append(pageHeader({
     crumbs: ["본사"], title: "홈",
-    help: "경상비는 지국 공용, 취재비와 차량유지비는 개인별로 집계합니다. 법인카드 사용분은 제외하며 타 통화 환산액은 참고용입니다.",
+    help: "1인 지국은 담당자별로, 2인 지국은 개인 비용과 지국 공용 비용을 나누어 집계합니다. 법인카드 사용분은 제외하며 타 통화 환산액은 참고용입니다.",
     actions: [periodControls(period, next => draw(el, next), { all: false }),
       h("button", { class: "btn btn-ghost", type: "button", onclick: () => draw(el, period) }, icon("refresh"), h("span", {}, "새로고침"))],
   }), h("div", { class: "hq-heading" },
