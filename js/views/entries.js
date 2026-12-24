@@ -1,29 +1,29 @@
-import { coverageCard } from "./coverage.js?v=ab00951";
-import { reviewBadge, reviewCounts, reviewPanel, reviewReason } from "../reviewreason.js?v=ab00951";
-import { statementIssues } from "../reviewrules.js?v=ab00951";
+import { coverageCard } from "./coverage.js?v=bd9a6a7";
+import { reviewBadge, reviewCounts, reviewPanel, reviewReason } from "../reviewreason.js?v=bd9a6a7";
+import { statementIssues } from "../reviewrules.js?v=bd9a6a7";
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=ab00951";
-import { pdfPreview } from "../pdfviewer.js?v=ab00951";
-import { validBox, markPhoto } from "../amountmark.js?v=ab00951";
+import { api } from "../api.js?v=bd9a6a7";
+import { pdfPreview } from "../pdfviewer.js?v=bd9a6a7";
+import { validBox, markPhoto } from "../amountmark.js?v=bd9a6a7";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   bulkProgressDialog, confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=ab00951";
+} from "../ui.js?v=bd9a6a7";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=ab00951";
-import { aiGatePanel } from "../aigate.js?v=ab00951";
-import { branchFlag } from "../branchicons.js?v=ab00951";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=ab00951";
-import { entryFilters, matchesAccount, REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS } from "../entryfilters.js?v=ab00951";
-import { createPager } from "../pager.js?v=ab00951";
-import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=ab00951";
-import { sharedEntry } from "../ui.js?v=ab00951";
-import { compactFlow, flowDiagram } from "../flow.js?v=ab00951";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=ab00951";
-import { refreshInboxBadge } from "./inbox.js?v=ab00951";
-import { pageHeader } from "./shell.js?v=ab00951";
+  savedDateRange, unitName } from "../period.js?v=bd9a6a7";
+import { aiGatePanel } from "../aigate.js?v=bd9a6a7";
+import { branchFlag } from "../branchicons.js?v=bd9a6a7";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=bd9a6a7";
+import { entryFilters, matchesAccount, REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS } from "../entryfilters.js?v=bd9a6a7";
+import { createPager } from "../pager.js?v=bd9a6a7";
+import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=bd9a6a7";
+import { sharedEntry } from "../ui.js?v=bd9a6a7";
+import { compactFlow, flowDiagram } from "../flow.js?v=bd9a6a7";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=bd9a6a7";
+import { refreshInboxBadge } from "./inbox.js?v=bd9a6a7";
+import { pageHeader } from "./shell.js?v=bd9a6a7";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_OPTIONS = [["", "전체 상태"], ["writing", "작성중"], ["review", "결재 대기"],
@@ -35,6 +35,16 @@ const ACCOUNT_PRESETS = [[REVIEW_ACCOUNTS, REVIEW_ACCOUNTS.description],
 // 기간 선택지: 정산 방식에 따라 최근 12개월 또는 최근 4분기
 const state = { period: "", account: "", status: "", q: "", sort: "txnDate", dir: -1, branch: "all", person: "" };
 let filterOwner;
+
+const compactAccountLabel = value => value === REVIEW_ACCOUNTS ? "결재 전체"
+  : value === NON_REVIEW_ACCOUNTS ? "실비" : value;
+function presetDisclosure(label, selection, panel, id) {
+  return mobileDisclosure([h("span", {class:"entry-preset-label"}, label), selection], panel, id);
+}
+function presetSection(label, selection, panel, id) {
+  return h("div", {class:"entry-preset-section"}, h("span", {class:"entry-preset-caption"}, label),
+    presetDisclosure(label, selection, panel, id), panel);
+}
 
 function correspondentPresets(people, current) {
   const selection = h("span", { class: "entry-preset-selection" }, correspondentName(current));
@@ -52,7 +62,9 @@ function correspondentPresets(people, current) {
       type: "button", class: "person-preset", "aria-pressed": String(current === id),
       hidden: id === "none" && id !== current,
       onclick: () => people.selectPerson(people.get().person === id ? "" : id),
-    }, h("span", {}, branch ? branchFlag(branchId) : icon(symbol), branch || "전체 지국"),
+    }, h("span", {class:"person-preset-mobile"}, branch ? branchFlag(branchId) : icon(symbol),
+      id.startsWith("shared:") ? branch + " 공용" : name),
+    h("span", {class:"person-preset-location"}, branch ? branchFlag(branchId) : icon(symbol), branch || "전체 지국"),
     h("strong", {}, name), count);
     return { id, name, branch, branchId, count, button };
   });
@@ -61,8 +73,7 @@ function correspondentPresets(people, current) {
     Object.keys(BRANCH).map(branchId => h("div", {class:"person-bureau-group" + (branchCorrespondents(branchId).length > 1 ? " person-bureau-multiple" : "")},
       h("span", {class:"person-bureau-heading"}, branchFlag(branchId), BRANCH[branchId]),
       h("div", {class:"person-bureau-options"}, choices.filter(c => c.branchId === branchId).map(c => c.button)))));
-  const section = h("div", { class: "entry-preset-section" },
-    mobileDisclosure(["특파원별", selection], panel, "entry-person-presets"), panel);
+  const section = presetSection("특파원", selection, panel, "entry-person-presets");
   function paint(items, selected) {
     for (const { id, name, branch, count, button } of choices) {
       const n = items.filter(e => matchesPerson(e, { person: id })).length;
@@ -71,7 +82,7 @@ function correspondentPresets(people, current) {
       count.textContent = n.toLocaleString("ko-KR");
       button.setAttribute("aria-pressed", String(id === selected));
       button.setAttribute("aria-label", [branch, name, label].filter(Boolean).join(" "));
-      if (id === selected) selection.textContent = name + " · " + label;
+      if (id === selected) selection.textContent = id ? (id.startsWith("shared:") ? branch + " 공용" : name) : "";
     }
   }
   return { section, paint };
@@ -135,7 +146,30 @@ export function renderEntries(el, { me, params, query }) {
   } else if (params[0] === "returned") {
     state.status = "returned";
   }
-  const quarter = periodControls(state.period, (p) => { state.period = p; pager.reset(); load(); });
+  const quarter = periodControls(state.period, (p) => {
+    state.period = p;
+    paintPeriodPresets();
+    pager.reset();
+    load();
+  });
+  const periodButtons = ["", ...periodOptions(2)].map(value => {
+    const label = value ? periodCaption(value).replace(/^\d{2}(\d{2})년/, "$1년") : "전체";
+    const button = h("button", {class:"btn btn-ghost btn-sm", type:"button",
+      "aria-label":value ? periodCaption(value) : `전체 ${unitName()}`,
+      title:value ? periodCaption(value) : `전체 ${unitName()}`,
+      onclick:() => {
+        const control = quarter.querySelector("select");
+        control.value = value;
+        control.dispatchEvent(new Event("change", {bubbles:true}));
+      }}, label);
+    return {value, button};
+  });
+  function paintPeriodPresets() {
+    for (const {value, button} of periodButtons) button.setAttribute("aria-pressed", String(state.period === value));
+  }
+  paintPeriodPresets();
+  const periodPresets = h("div", {class:"entry-period-presets", role:"group", "aria-label":`${unitName()} 빠른 필터`},
+    periodButtons.map(({button}) => button));
   const account = accountSelect(typeof state.account === "string" ? state.account : "", { class: "input input-sm", "aria-label": "계정 필터" }, { branch: me.branchId });
   // 필터의 묶음 선택지는 실제 계정 이름과 구분한다.
   const groups = new Map([REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS].map(key =>
@@ -158,14 +192,15 @@ export function renderEntries(el, { me, params, query }) {
   state.person = people.get().person;
   state.branch = people.get().branch;
   const showPerson = !isStaff || !me.correspondentId;
-  const search = h("input", { class: "input input-sm", type: "search", placeholder: "파일·지급대상·가맹점 검색", value: state.q });
+  const search = h("input", { class: "input input-sm", type: "search", placeholder: "증빙 검색", "aria-label":"파일·지급대상·가맹점 검색", value: state.q });
   const kpiBar = h("div", { class: "kpis kpis-sm entries-kpis", role: "group", "aria-label": "상태 빠른 필터" });
   const accountButtons = ACCOUNT_PRESETS.map(([value, label]) => {
     const count = h("span", { class: "account-preset-count", "aria-hidden": "true" });
     const button = h("button", {
       class: "btn btn-ghost btn-sm", type: "button", "aria-pressed": String(state.account === value),
       onclick: () => applyAccount(value),
-    }, label, count);
+    }, h("span", {class:"account-preset-full"}, label),
+    h("span", {class:"account-preset-mobile"}, compactAccountLabel(value)), count);
     return { value, label, count, button };
   });
   const presetGroup = (label, buttons) => h("div", { class: "account-preset-group", role: "group", "aria-label": label },
@@ -175,18 +210,37 @@ export function renderEntries(el, { me, params, query }) {
     presetGroup(NON_REVIEW_ACCOUNT_LABEL, accountButtons.slice(-1)));
   const statusSelection = h("span", { class: "entry-preset-selection" });
   const accountSelection = h("span", { class: "entry-preset-selection" });
-  const statusSection = h("div", { class: "entry-preset-section" },
-    mobileDisclosure(["상태별", statusSelection], kpiBar, "entry-status-presets", { expanded: true }), kpiBar);
+  const statusSection = presetSection("상태", statusSelection, kpiBar, "entry-status-presets");
   const personPresets = isStaff ? null : correspondentPresets(people, state.person);
-  const presets = h("div", { class: "entry-presets" }, personPresets?.section, statusSection,
-    h("div", { class: "entry-preset-section" }, mobileDisclosure(["계정별", accountSelection], accountPresets, "entry-account-presets"), accountPresets));
+  const presets = h("div", { class: "entry-presets" },
+    h("div", {class:"entry-preset-section entry-period-section"},
+      h("span", {class:"entry-preset-caption"}, unitName()), periodPresets),
+    personPresets?.section, statusSection,
+    presetSection("계정", accountSelection, accountPresets, "entry-account-presets"));
+  presets.addEventListener("click", event => {
+    if (!matchMedia("(max-width:640px)").matches) return;
+    const trigger = event.target.closest(".mobile-disclosure");
+    const choice = event.target.closest(".person-preset,.account-preset-group .btn,.kpi-link");
+    if (!choice && (!trigger || trigger.getAttribute("aria-expanded") !== "true")) return;
+    for (const other of presets.querySelectorAll(".mobile-disclosure")) {
+      if (other === trigger) continue;
+      other.setAttribute("aria-expanded", "false");
+      presets.querySelector("#" + other.getAttribute("aria-controls"))?.classList.remove("mobile-expanded");
+    }
+    if (choice) {
+      const panelId = choice.matches(".person-preset") ? "entry-person-presets"
+        : choice.matches(".kpi-link") ? "entry-status-presets" : "entry-account-presets";
+      presets.querySelector(`[aria-controls="${panelId}"]`)?.focus({preventScroll:true});
+    }
+  });
   const fxBar = fxStrip();
+  fxBar.node.classList.add("entries-fx");
   let fx = null;
   const bulk = h("div", { class: "bulkbar" });
   const tableWrap = h("div", { class: "table-wrap entry-scroll" }, h("div", { class: "card-loading" }, spinner()));
   const pager = createPager("entries", () => paint(), {unit:"행"});
   const pagerBox = h("div", {});
-  const refreshBtn = h("button", { class: "btn btn-ghost", type: "button", onclick: () => load() }, icon("refresh"), h("span", {}, "새로고침"));
+  const refreshBtn = h("button", { class: "btn btn-ghost entries-refresh", type: "button", "aria-label":"새로고침", onclick: () => load() }, icon("refresh"), h("span", {}, "새로고침"));
 
   account.addEventListener("change", () => {
     const group = [...groups].find(([, option]) => option.selected);
@@ -212,7 +266,7 @@ export function renderEntries(el, { me, params, query }) {
     h(
       "section",
       { class: "card card-flush" },
-      h("div", { class: "toolbar mobile-toolbar" }, filters, h("div", { class: "toolbar-search" }, icon("search"), search), mobileDisclosure("필터", filters, "entry-filters")),
+      h("div", { class: "toolbar mobile-toolbar entries-toolbar" }, filters, h("div", { class: "toolbar-search" }, icon("search"), search), mobileDisclosure("필터", filters, "entry-filters")),
       bulk,
       tableWrap,
       pagerBox,
@@ -280,14 +334,11 @@ export function renderEntries(el, { me, params, query }) {
     }
     const accountRows = filters.forStatuses;
     statusSelection.textContent = state.status ? STATUS_OPTIONS.find(([key]) => key === state.status)?.[1] || "" : "";
-    accountSelection.textContent = state.account ? accountButtons.find(({ value }) => value === state.account)?.label || state.account : "";
+    accountSelection.textContent = state.account ? compactAccountLabel(state.account) : "";
     // 합계는 지국 통화로 환산(현재 환율). 지국 담당자=자기 지국 통화, 본사: 한 지국을 고르면 그 지국 통화, 전체 지국이면 원화
     const cur = displayCurrency();
     const by = (set) => accountRows.filter((e) => set.has(e.status));
-    const conv = (arr, f = "amount") => sumIn(arr, f, fx, cur);
-    const sum = (arr, f = "amount") => conv(arr, f).total;
-    const total = conv(accountRows);
-    const skipped = total.skipped;
+    const skipped = sumIn(accountRows, "amount", fx, cur).skipped;
     const scope = isStaff ? [me.branchId] : state.branch === "all" ? Object.keys(fx?.branchCurrency || {}) : [state.branch];
     // 환율 띠: 보고 있는 지국의 통화(뉴욕=원/달러, 베이징=원/위안…) + 증빙에 실제로 나온 다른 통화
     const shown = [...scope.map((b) => fx?.branchCurrency?.[b]), cur, ...accountRows.map((e) => e.currency)];
@@ -300,15 +351,13 @@ export function renderEntries(el, { me, params, query }) {
     const returned = by(new Set(["returned"]));
     const reviewing = by(IN_REVIEW);
     const approved = by(new Set(["approved"]));
-    const excess = sum(accountRows, "ineligibleAmount");
     clear(kpiBar);
     if (!statusSection.hidden) kpiBar.append(
-      mini("전체", accountRows.length, money(total.total, cur), "receipt", "neutral", () => applyStatus(""), state.status === ""),
-      mini("작성중", writing.length, money(sum(writing), cur), "edit", "neutral", () => applyStatus("writing"), state.status === "writing"),
-      mini("반려됨", returned.length, money(sum(returned), cur), "return", returned.length ? "bad" : "neutral", () => applyStatus("returned"), state.status === "returned"),
-      mini("결재 대기", reviewing.length, money(sum(reviewing), cur), "clock", "info", () => applyStatus("review"), state.status === "review"),
-      mini("결재 완료", approved.length, money(sum(approved), cur), "check", "ok", () => applyStatus("approved"), state.status === "approved"),
-      mini("비적격", money(excess, cur), "한도 초과분", "alert", excess > 0 ? "bad" : "neutral"),
+      mini("전체", accountRows.length, "receipt", "neutral", () => applyStatus(""), state.status === ""),
+      mini("작성중", writing.length, "edit", "neutral", () => applyStatus("writing"), state.status === "writing"),
+      mini("반려됨", returned.length, "return", returned.length ? "bad" : "neutral", () => applyStatus("returned"), state.status === "returned"),
+      mini("결재 대기", reviewing.length, "clock", "info", () => applyStatus("review"), state.status === "review"),
+      mini("결재 완료", approved.length, "check", "ok", () => applyStatus("approved"), state.status === "approved"),
     );
 
     const list = sorted(filters.list);
@@ -360,7 +409,7 @@ export function renderEntries(el, { me, params, query }) {
           : [fileHeading(group, {filtered, bundle:true, location}), h("span", {class:"bundle-action"}, isOpen ? "접기" : "펼치기")]);
       const content = expense && !end ? h("div", {class:"expense-heading"}, toggle,
         h("button", {type:"button", class:"expense-view", "aria-label":group.name + " 상세 보기",
-          onclick:() => open(group.rows[0].id, group)}, icon("receipt"), "상세 보기")) : toggle;
+          onclick:() => open(group.rows[0].id, group)}, icon("receipt"), h("span", {}, "상세 보기"))) : toggle;
       const tone = (expense ? " expense-group" : "") + (isOpen ? " bundle-open" : "");
       return mobile ? h("li", {class:(end ? "bundle-foot" : "ef-mobile") + tone}, content)
         : h("tr", {class:"ef-row" + tone}, h("td", {colspan:columnCount}, content));
@@ -676,8 +725,8 @@ export function submitCheck(rows) {
     h("p", { class: "sc-note" }, icon("alert"), h("span", {}, "원본과 금액·날짜·가맹점이 맞는지 확인하세요. 제출 내용의 1차 책임은 작성자에게 있습니다.")));
 }
 
-function mini(label, value, note, symbol, tone, onClick, pressed) {
-  return metricTile({ label, value, note, symbol, tone, onClick, pressed, compact: true });
+function mini(label, value, symbol, tone, onClick, pressed) {
+  return metricTile({ label, value, symbol, tone, onClick, pressed, compact: true });
 }
 
 // ── 상세 서랍 ─────────────────────────────────────────────

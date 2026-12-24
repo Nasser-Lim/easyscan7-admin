@@ -1,4 +1,4 @@
-import { h } from "./ui.js?v=ab00951";
+import { h } from "./ui.js?v=bd9a6a7";
 
 export function validBox(box) {
   return Array.isArray(box) && box.length === 4 && box.every(n => Number.isFinite(n) && n >= 0 && n <= 1000)

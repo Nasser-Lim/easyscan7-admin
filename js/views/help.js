@@ -1,8 +1,8 @@
 // 도움말 — 결재 흐름, 역할별 안내, 자주 묻는 질문, 현재 AI 적격 정책.
-import { api } from "../api.js?v=ab00951";
-import { ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL, ROLE, chip, clear, dateTime, displayTeamName, h, icon, spinner, policyVer } from "../ui.js?v=ab00951";
-import { BUILD, VERSION } from "../version.js?v=ab00951";
-import { pageHeader } from "./shell.js?v=ab00951";
+import { api } from "../api.js?v=bd9a6a7";
+import { ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL, ROLE, chip, clear, dateTime, displayTeamName, h, icon, spinner, policyVer } from "../ui.js?v=bd9a6a7";
+import { BUILD, VERSION } from "../version.js?v=bd9a6a7";
+import { pageHeader } from "./shell.js?v=bd9a6a7";
 
 const decision = {
   tasks: [["receipt", "증빙 확인"], ["search", "비적격 사유 검토"], ["check", "승인·불승인 결정"]],
