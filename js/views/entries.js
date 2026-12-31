@@ -1,29 +1,29 @@
-import { coverageCard } from "./coverage.js?v=0c8d29e";
-import { reviewBadge, reviewCounts, reviewPanel, reviewReason } from "../reviewreason.js?v=0c8d29e";
-import { statementIssues } from "../reviewrules.js?v=0c8d29e";
+import { coverageCard } from "./coverage.js?v=8599895";
+import { reviewBadge, reviewCounts, reviewPanel, reviewReason } from "../reviewreason.js?v=8599895";
+import { statementIssues } from "../reviewrules.js?v=8599895";
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=0c8d29e";
-import { pdfPreview } from "../pdfviewer.js?v=0c8d29e";
-import { validBox, markPhoto, sourceAmount } from "../amountmark.js?v=0c8d29e";
+import { api } from "../api.js?v=8599895";
+import { pdfPreview } from "../pdfviewer.js?v=8599895";
+import { validBox, markPhoto, sourceAmount } from "../amountmark.js?v=8599895";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   bulkProgressDialog, confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=0c8d29e";
+} from "../ui.js?v=8599895";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=0c8d29e";
-import { aiGatePanel } from "../aigate.js?v=0c8d29e";
-import { branchFlag } from "../branchicons.js?v=0c8d29e";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=0c8d29e";
-import { entryFilters, matchesAccount, REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS } from "../entryfilters.js?v=0c8d29e";
-import { createPager } from "../pager.js?v=0c8d29e";
-import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=0c8d29e";
-import { sharedEntry } from "../ui.js?v=0c8d29e";
-import { compactFlow, flowDiagram } from "../flow.js?v=0c8d29e";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=0c8d29e";
-import { refreshInboxBadge } from "./inbox.js?v=0c8d29e";
-import { pageHeader } from "./shell.js?v=0c8d29e";
+  savedDateRange, unitName } from "../period.js?v=8599895";
+import { aiGatePanel } from "../aigate.js?v=8599895";
+import { branchFlag } from "../branchicons.js?v=8599895";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=8599895";
+import { entryFilters, matchesAccount, REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS } from "../entryfilters.js?v=8599895";
+import { createPager } from "../pager.js?v=8599895";
+import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=8599895";
+import { sharedEntry } from "../ui.js?v=8599895";
+import { compactFlow, flowDiagram } from "../flow.js?v=8599895";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=8599895";
+import { refreshInboxBadge } from "./inbox.js?v=8599895";
+import { pageHeader } from "./shell.js?v=8599895";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_OPTIONS = [["", "전체 상태"], ["writing", "작성중"], ["review", "결재 대기"],
@@ -1242,6 +1242,16 @@ function detailForm(e, me, readOnly = false) {
   const mark = (k, el) => (lowConf(k) ? h("div", { class: "lowconf" }, el, h("span", { class: "lowconf-tag", title: `AI 신뢰도 ${Math.round(confOf(k) * 100)}%` }, "확인")) : el);
 
   const banners = [];
+  const correction = e.autoCorrection;
+  if (correction?.provider === "gemini") {
+    const labels = {printed_total:"합계", subtotal:"소계", tax_amount:"세금", service_fee:"수수료",
+      discount_amount:"할인", tip_amount:"팁", "dates.transacted_on":"사용일", "dates.ordered_on":"주문일",
+      "settlement_evidence.payee":"지급대상"};
+    const changes = (correction.changes || []).map(c => `${labels[c.field] || c.field}: ${c.before ?? "미확인"} → ${c.after}`).join(" · ");
+    banners.push(banner(correction.state === "applied" ? "ok" : "info", "scanReview",
+      correction.state === "applied" ? "Gemini 자동 보정" : "Gemini 보정 제안 · 확인 필요",
+      [changes, correction.explanation].filter(Boolean).join("\n")));
+  }
   if (e.sampleBatch && isCoreAccount(e.account)) banners.push(banner("info", "file", "검수 표본", "정산 지급 합계에서 제외됩니다."));
   if (e.ineligibleAmount > 0)
     banners.push(banner("bad", "alert", "한도 초과 — 비적격", `분기 한도를 넘어 ${money(e.ineligibleAmount, cur)} 가 비적격 처리되었습니다(적격 ${money(e.eligibleAmount, cur)}). 제출은 가능합니다.`));
