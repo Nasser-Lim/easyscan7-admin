@@ -1,7 +1,7 @@
 // 앱 셸 — 상단 헤더(SBS EASY SCAN 로고), 왼쪽 메뉴, 본문.
-import { logout } from "../api.js?v=19fbd1a";
-import { ACCT, BRANCH, ROLE, h, icon, tip } from "../ui.js?v=19fbd1a";
-import { BUILD, VERSION } from "../version.js?v=19fbd1a";
+import { logout } from "../api.js?v=0c8d29e";
+import { ACCT, BRANCH, ROLE, h, icon, tip } from "../ui.js?v=0c8d29e";
+import { BUILD, VERSION } from "../version.js?v=0c8d29e";
 
 const NAV_KEY = "es7.navCollapsed";
 let navLinks = [];

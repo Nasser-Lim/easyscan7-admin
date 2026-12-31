@@ -1,17 +1,17 @@
-import { coverageCard } from "./coverage.js?v=19fbd1a";
+import { coverageCard } from "./coverage.js?v=0c8d29e";
 // 증빙 업로드 — PDF·스크린샷 여러 개를 한 번에 올리면 AI 가 증빙으로 나눈다(POST /intake).
 // 적용 분기를 직접 고르거나 사용일로 자동 결정한다. 업로드 진행·처리 결과 보관은 uploadjob.js 가 맡는다.
 import {
   accountSelect, bytes, chip, clear, currentQuarter, errorText, field, h, icon, isCoreAccount, money, noticeParts, sharedAccount,
   quarterLabel, select, statusChip, tip, toast, branchCorrespondents,
-} from "../ui.js?v=19fbd1a";
-import { fileGroups, fileHeading } from "../evidencefile.js?v=19fbd1a";
-import { aiGateMark } from "../aigate.js?v=19fbd1a";
-import { api } from "../api.js?v=19fbd1a";
-import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=19fbd1a";
-import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=19fbd1a";
-import { limitsCard } from "./limits.js?v=19fbd1a";
-import { pageHeader } from "./shell.js?v=19fbd1a";
+} from "../ui.js?v=0c8d29e";
+import { fileGroups, fileHeading } from "../evidencefile.js?v=0c8d29e";
+import { aiGateMark } from "../aigate.js?v=0c8d29e";
+import { api } from "../api.js?v=0c8d29e";
+import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=0c8d29e";
+import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=0c8d29e";
+import { limitsCard } from "./limits.js?v=0c8d29e";
+import { pageHeader } from "./shell.js?v=0c8d29e";
 
 const MAX_FILES = 50;
 const MAX_BYTES = 20 * 1024 * 1024;

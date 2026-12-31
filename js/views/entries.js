@@ -1,29 +1,29 @@
-import { coverageCard } from "./coverage.js?v=19fbd1a";
-import { reviewBadge, reviewCounts, reviewPanel, reviewReason } from "../reviewreason.js?v=19fbd1a";
-import { statementIssues } from "../reviewrules.js?v=19fbd1a";
+import { coverageCard } from "./coverage.js?v=0c8d29e";
+import { reviewBadge, reviewCounts, reviewPanel, reviewReason } from "../reviewreason.js?v=0c8d29e";
+import { statementIssues } from "../reviewrules.js?v=0c8d29e";
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=19fbd1a";
-import { pdfPreview } from "../pdfviewer.js?v=19fbd1a";
-import { validBox, markPhoto, sourceAmount } from "../amountmark.js?v=19fbd1a";
+import { api } from "../api.js?v=0c8d29e";
+import { pdfPreview } from "../pdfviewer.js?v=0c8d29e";
+import { validBox, markPhoto, sourceAmount } from "../amountmark.js?v=0c8d29e";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   bulkProgressDialog, confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=19fbd1a";
+} from "../ui.js?v=0c8d29e";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=19fbd1a";
-import { aiGatePanel } from "../aigate.js?v=19fbd1a";
-import { branchFlag } from "../branchicons.js?v=19fbd1a";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=19fbd1a";
-import { entryFilters, matchesAccount, REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS } from "../entryfilters.js?v=19fbd1a";
-import { createPager } from "../pager.js?v=19fbd1a";
-import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=19fbd1a";
-import { sharedEntry } from "../ui.js?v=19fbd1a";
-import { compactFlow, flowDiagram } from "../flow.js?v=19fbd1a";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=19fbd1a";
-import { refreshInboxBadge } from "./inbox.js?v=19fbd1a";
-import { pageHeader } from "./shell.js?v=19fbd1a";
+  savedDateRange, unitName } from "../period.js?v=0c8d29e";
+import { aiGatePanel } from "../aigate.js?v=0c8d29e";
+import { branchFlag } from "../branchicons.js?v=0c8d29e";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=0c8d29e";
+import { entryFilters, matchesAccount, REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS } from "../entryfilters.js?v=0c8d29e";
+import { createPager } from "../pager.js?v=0c8d29e";
+import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=0c8d29e";
+import { sharedEntry } from "../ui.js?v=0c8d29e";
+import { compactFlow, flowDiagram } from "../flow.js?v=0c8d29e";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=0c8d29e";
+import { refreshInboxBadge } from "./inbox.js?v=0c8d29e";
+import { pageHeader } from "./shell.js?v=0c8d29e";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_OPTIONS = [["", "전체 상태"], ["writing", "작성중"], ["review", "결재 대기"],
@@ -1251,7 +1251,9 @@ function detailForm(e, me, readOnly = false) {
     if (f.ruleId === "ai-policy" || f.resolvedAt) continue;
     covered.add(f.message);
     if (reason?.confirmed && f.ruleId === "source-review" && f.severity !== "error") continue;
-    banners.push(banner(f.severity === "error" ? "bad" : "warn", "alert", f.severity === "error" ? "검증 오류" : "검토 필요", f.message));
+    const message = f.ruleId === "payment-pending" && e.paymentPending && e.paymentAssessment?.evidence
+      ? `${f.message} 원문: ${e.paymentAssessment.evidence}` : f.message;
+    banners.push(banner(f.severity === "error" ? "bad" : "warn", "alert", f.severity === "error" ? "검증 오류" : "검토 필요", message));
   }
   for (const n of e.notices || []) {
     if (covered.has(n)) continue;
