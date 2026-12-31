@@ -1,29 +1,29 @@
-import { coverageCard } from "./coverage.js?v=69cf6b2";
-import { reviewBadge, reviewCounts, reviewPanel, reviewReason } from "../reviewreason.js?v=69cf6b2";
-import { statementIssues } from "../reviewrules.js?v=69cf6b2";
+import { coverageCard } from "./coverage.js?v=19fbd1a";
+import { reviewBadge, reviewCounts, reviewPanel, reviewReason } from "../reviewreason.js?v=19fbd1a";
+import { statementIssues } from "../reviewrules.js?v=19fbd1a";
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=69cf6b2";
-import { pdfPreview } from "../pdfviewer.js?v=69cf6b2";
-import { validBox, markPhoto, sourceAmount } from "../amountmark.js?v=69cf6b2";
+import { api } from "../api.js?v=19fbd1a";
+import { pdfPreview } from "../pdfviewer.js?v=19fbd1a";
+import { validBox, markPhoto, sourceAmount } from "../amountmark.js?v=19fbd1a";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   bulkProgressDialog, confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=69cf6b2";
+} from "../ui.js?v=19fbd1a";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=69cf6b2";
-import { aiGatePanel } from "../aigate.js?v=69cf6b2";
-import { branchFlag } from "../branchicons.js?v=69cf6b2";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=69cf6b2";
-import { entryFilters, matchesAccount, REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS } from "../entryfilters.js?v=69cf6b2";
-import { createPager } from "../pager.js?v=69cf6b2";
-import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=69cf6b2";
-import { sharedEntry } from "../ui.js?v=69cf6b2";
-import { compactFlow, flowDiagram } from "../flow.js?v=69cf6b2";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=69cf6b2";
-import { refreshInboxBadge } from "./inbox.js?v=69cf6b2";
-import { pageHeader } from "./shell.js?v=69cf6b2";
+  savedDateRange, unitName } from "../period.js?v=19fbd1a";
+import { aiGatePanel } from "../aigate.js?v=19fbd1a";
+import { branchFlag } from "../branchicons.js?v=19fbd1a";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=19fbd1a";
+import { entryFilters, matchesAccount, REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS } from "../entryfilters.js?v=19fbd1a";
+import { createPager } from "../pager.js?v=19fbd1a";
+import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=19fbd1a";
+import { sharedEntry } from "../ui.js?v=19fbd1a";
+import { compactFlow, flowDiagram } from "../flow.js?v=19fbd1a";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=19fbd1a";
+import { refreshInboxBadge } from "./inbox.js?v=19fbd1a";
+import { pageHeader } from "./shell.js?v=19fbd1a";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_OPTIONS = [["", "전체 상태"], ["writing", "작성중"], ["review", "결재 대기"],
@@ -1126,6 +1126,7 @@ function amountCorrection(e, refresh) {
 }
 
 function canEdit(e, me) {
+  if (e.status === "filed" && !isCoreAccount(e.account)) return ["staff", "finance", "admin"].includes(me.role);
   if (me.role === "staff") return EDITABLE_STATUS.has(e.status);
   if (me.role === "finance" || me.role === "admin") return IN_REVIEW.has(e.status); // 결재 진행 중 금액 정정
   return false; // 보도BIZ팀은 별도 금액 정정 창만 사용한다
@@ -1176,7 +1177,7 @@ function detailForm(e, me, readOnly = false) {
   syncQuarterHint();
   const original = Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, el.value]));
   const reportMeta = e.settlementEvidence || {};
-  const showReport = ["newyork", "beijing", "paris"].includes(e.branchId) && e.account && !isCoreAccount(e.account);
+  const showReport = e.account && !isCoreAccount(e.account);
   const reportInput = (k, maxlength) => h("input", { class: "input", type: "text", maxlength, value: reportMeta[k] || "", disabled: !editable });
   const reportFields = showReport ? {
     payee: reportInput("payee", 200), service_period: reportInput("service_period", 120), basis: reportInput("basis", 500),
@@ -1241,7 +1242,7 @@ function detailForm(e, me, readOnly = false) {
   const mark = (k, el) => (lowConf(k) ? h("div", { class: "lowconf" }, el, h("span", { class: "lowconf-tag", title: `AI 신뢰도 ${Math.round(confOf(k) * 100)}%` }, "확인")) : el);
 
   const banners = [];
-  if (e.sampleBatch) banners.push(banner("info", "file", "검수 표본", "정산 지급 합계에서 제외됩니다."));
+  if (e.sampleBatch && isCoreAccount(e.account)) banners.push(banner("info", "file", "검수 표본", "정산 지급 합계에서 제외됩니다."));
   if (e.ineligibleAmount > 0)
     banners.push(banner("bad", "alert", "한도 초과 — 비적격", `분기 한도를 넘어 ${money(e.ineligibleAmount, cur)} 가 비적격 처리되었습니다(적격 ${money(e.eligibleAmount, cur)}). 제출은 가능합니다.`));
   const reason = reviewReason(e);
@@ -1544,7 +1545,7 @@ function footer(e, form, { me, close, onChanged, reopen }) {
   if (!form.editable) {
     if (e.canCancel) return cancelReviewFooter(e, { close, onChanged });
     // 보도BIZ팀이 아직 분류하지 않은 증빙은 지국 담당자가 제출을 취소하고 다시 고칠 수 있다
-    if ((e.status === "submitted" || e.status === "filed") && me.role === "staff") return withdrawFooter(e, { close, onChanged });
+    if (e.status === "submitted" && me.role === "staff") return withdrawFooter(e, { close, onChanged });
     const canSplit = ["imc", "finance", "admin"].includes(me.role) && EDITABLE_STATUS.has(e.status) && !e.sampleBatch && !e.paymentPending && !e.splitFrom && e.amount > 0.01;
     return [canSplit ? h("button", { class: "btn btn-ghost", type: "button",
       onclick: () => splitEvidence(e, close, onChanged) }, "다른 계정으로 분할") : h("span", { class: "muted small" }, form.node.querySelector(".biz-correct") ? "금액 정정 가능" : "읽기 전용"),
@@ -1553,10 +1554,16 @@ function footer(e, form, { me, close, onChanged, reopen }) {
 
   const saveBtn = h("button", { class: "btn btn-ghost", type: "button" }, icon("check"), h("span", {}, "저장"));
   const core = () => isCoreAccount(form.inputs.account.value);
-  const submitTitle = () => core() ? "보도BIZ팀에 제출" : "원본 확인 후 보관";
+  const submitTitle = () => "보도BIZ팀에 제출";
   const submitLabel = h("span", {}, submitTitle());
   const submitBtn = h("button", { class: "btn btn-primary", type: "button" }, icon("check"), submitLabel);
-  form.inputs.account.addEventListener("change", () => (submitLabel.textContent = submitTitle()));
+  const syncActions = () => {
+    submitBtn.hidden = !core() || Boolean(e.sampleBatch);
+    saveBtn.classList.toggle("btn-primary", !core());
+    saveBtn.classList.toggle("btn-ghost", core());
+  };
+  form.inputs.account.addEventListener("change", syncActions);
+  syncActions();
   const delBtn = h("button", { class: "btn btn-danger-ghost", type: "button" }, icon("trash"), h("span", {}, "삭제"));
   const lock = (v) => [saveBtn, submitBtn, delBtn].forEach((b) => (b.disabled = v));
 
@@ -1659,7 +1666,7 @@ function footer(e, form, { me, close, onChanged, reopen }) {
     }
   });
 
-  return [delBtn, h("div", { class: "foot-right" }, saveBtn, e.sampleBatch ? null : submitBtn)];
+  return [delBtn, h("div", { class: "foot-right" }, saveBtn, submitBtn)];
 }
 
 async function splitEvidence(entry, close, onChanged) {

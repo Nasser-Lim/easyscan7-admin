@@ -1,15 +1,15 @@
-import { coverageCard } from "./coverage.js?v=69cf6b2";
+import { coverageCard } from "./coverage.js?v=19fbd1a";
 // 정산 출력 — 정산 기간(월/분기)의 정산 대상 증빙으로 재무팀 정산 양식(엑셀)과 증빙 묶음 PDF 를 내려받는다.
 // 지국 담당자용 정산 요청서와 본사 정산내역서를 내려받는다.
 //   · 결재 대상(취재비·경상비·차량유지비): 최종 결재 완료분 → 세부내역 시트
 //   · 기타 계정: 보관(제출 완료)분 → 정산서 시트에 계정별 합계
-import { s } from "../charts.js?v=69cf6b2";
-import { api } from "../api.js?v=69cf6b2";
-import { branchFlag } from "../branchicons.js?v=69cf6b2";
-import { getPeriod, periodCaption, periodControls, savedDateRange } from "../period.js?v=69cf6b2";
+import { s } from "../charts.js?v=19fbd1a";
+import { api } from "../api.js?v=19fbd1a";
+import { branchFlag } from "../branchicons.js?v=19fbd1a";
+import { getPeriod, periodCaption, periodControls, savedDateRange } from "../period.js?v=19fbd1a";
 import { BRANCH, NON_REVIEW_ACCOUNT_LABEL, OTHER_ACCOUNTS, clear, errorText, field, h, icon,
-  money, newYorkOtherAccounts, select, spinner, toast, visibleCorrespondents, hasSharedScope } from "../ui.js?v=69cf6b2";
-import { pageHeader } from "./shell.js?v=69cf6b2";
+  money, newYorkOtherAccounts, select, spinner, toast, visibleCorrespondents, hasSharedScope } from "../ui.js?v=19fbd1a";
+import { pageHeader } from "./shell.js?v=19fbd1a";
 
 const ACCOUNT_ORDER = ["취재비", "경상비", "차량유지비"];
 const SHEET = { 취재비: "취재비", 경상비: "지국경상비", 차량유지비: "차량유지비" };
@@ -167,6 +167,8 @@ export function renderSettle(el, { me }) {
       [money(p.settled.cny, "CNY"), money(p.settled.usd, "USD"), money(p.settled.krw, "KRW")].join(" · ")));
     if (p.inReview) notes.push(note("info", "결재 진행 중", `${p.inReview}건 — 결재가 끝나면 포함`));
     if (p.writing) notes.push(note("warn", "정산 대기", `작성 중·반려·지급 확인 대기 ${p.writing}건`));
+    const unconfirmed = Object.values(p.unconfirmed || {}).reduce((total, count) => total + count, 0);
+    if (unconfirmed) notes.push(note("warn", "실비 확인 필요", `${unconfirmed}건은 증빙 근거에 표시됩니다. 금액·결제 확인 전까지 합계에서 제외됩니다.`));
     if (p.sampleExcluded) notes.push(note("info", "검수 표본", `${p.sampleExcluded}건은 정산에서 제외됩니다.`));
     if (p.financeConverted) notes.push(note("info", "송금 환율", `${p.financeConverted}건 적용`));
     const referenceConverted = p.converted - (p.financeConverted || 0);

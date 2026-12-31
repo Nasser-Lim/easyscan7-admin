@@ -1,17 +1,17 @@
 // 결재함 — 내 역할이 처리할 단계의 증빙(전 지국). 건별 또는 선택한 여러 건을 결재한다.
-import { api } from "../api.js?v=69cf6b2";
+import { api } from "../api.js?v=19fbd1a";
 import {
   BRANCH, ELIGIBILITY, personText, REVIEW_OUTCOME, ROLE, amountEditNote, chip, clear, confirmDialog, dateText, dateTime, displayTeamName, empty, errorText, h, icon, metricTile, mobileDisclosure, mobileReceiptCard, money,
   bulkProgressDialog, promptDialog, quarterLabel, resubmittedBadge, select, sharedEntry, spinner, statusChip,
-} from "../ui.js?v=69cf6b2";
-import { isPeriodOf, periodOfEntry, periodControls, savedDateRange, unitName } from "../period.js?v=69cf6b2";
-import { aiGateMark } from "../aigate.js?v=69cf6b2";
-import { compactFlow } from "../flow.js?v=69cf6b2";
-import { createPager } from "../pager.js?v=69cf6b2";
-import { openDrawer, personCell } from "./entries.js?v=69cf6b2";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=69cf6b2";
-import { pageHeader, setNavBadge } from "./shell.js?v=69cf6b2";
-import { bulkExclusion } from "../inboxselection.js?v=69cf6b2";
+} from "../ui.js?v=19fbd1a";
+import { isPeriodOf, periodOfEntry, periodControls, savedDateRange, unitName } from "../period.js?v=19fbd1a";
+import { aiGateMark } from "../aigate.js?v=19fbd1a";
+import { compactFlow } from "../flow.js?v=19fbd1a";
+import { createPager } from "../pager.js?v=19fbd1a";
+import { openDrawer, personCell } from "./entries.js?v=19fbd1a";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=19fbd1a";
+import { pageHeader, setNavBadge } from "./shell.js?v=19fbd1a";
+import { bulkExclusion } from "../inboxselection.js?v=19fbd1a";
 
 const ROLE_GUIDE = {
   imc: "제출된 증빙을 원본과 대조해 적격 / 비적격으로 분류합니다. 적격은 바로 결재 완료되고, 비적격(사유 필수)은 국제부장 전결로 올라갑니다.",

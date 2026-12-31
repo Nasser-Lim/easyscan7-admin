@@ -1,17 +1,17 @@
-import { coverageCard } from "./coverage.js?v=69cf6b2";
+import { coverageCard } from "./coverage.js?v=19fbd1a";
 // 증빙 업로드 — PDF·스크린샷 여러 개를 한 번에 올리면 AI 가 증빙으로 나눈다(POST /intake).
 // 적용 분기를 직접 고르거나 사용일로 자동 결정한다. 업로드 진행·처리 결과 보관은 uploadjob.js 가 맡는다.
 import {
   accountSelect, bytes, chip, clear, currentQuarter, errorText, field, h, icon, isCoreAccount, money, noticeParts, sharedAccount,
   quarterLabel, select, statusChip, tip, toast, branchCorrespondents,
-} from "../ui.js?v=69cf6b2";
-import { fileGroups, fileHeading } from "../evidencefile.js?v=69cf6b2";
-import { aiGateMark } from "../aigate.js?v=69cf6b2";
-import { api } from "../api.js?v=69cf6b2";
-import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=69cf6b2";
-import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=69cf6b2";
-import { limitsCard } from "./limits.js?v=69cf6b2";
-import { pageHeader } from "./shell.js?v=69cf6b2";
+} from "../ui.js?v=19fbd1a";
+import { fileGroups, fileHeading } from "../evidencefile.js?v=19fbd1a";
+import { aiGateMark } from "../aigate.js?v=19fbd1a";
+import { api } from "../api.js?v=19fbd1a";
+import { currentPeriod, periodOfEntry, periodOptions, unitName } from "../period.js?v=19fbd1a";
+import { dismiss, dismissAll, getQueue, isBusy, startUpload, subscribe } from "../uploadjob.js?v=19fbd1a";
+import { limitsCard } from "./limits.js?v=19fbd1a";
+import { pageHeader } from "./shell.js?v=19fbd1a";
 
 const MAX_FILES = 50;
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -170,7 +170,7 @@ export function renderUpload(el, { me, go }) {
   el.append(
     pageHeader({
       title: "증빙 업로드",
-      help: "비결재 증빙은 판독 후 자동 보관됩니다. 검토가 필요한 건은 처리 결과에서 확인하세요.",
+      help: "실비는 업로드 후 정산에 자동 반영됩니다. 확인이 필요한 항목은 별도로 표시됩니다.",
     }),
     h("div", { class: "upload-layout" },
       h("div", { class: "upload-workspace" },
@@ -227,7 +227,7 @@ function batchView(b, go, live) {
       "div",
       { class: "result-stats" },
       stat("등록된 증빙", r.entries.length, "ok"),
-      filed ? stat("보관 완료", filed, "ok") : null,
+      filed ? stat("실비 등록", filed, "ok") : null,
       flagged ? stat("검토 필요", flagged, "warn") : null,
       references.length ? stat("참고 자료", references.length, "ok") : null,
       r.merged.length ? stat("기존 기록", r.merged.length, "info") : null,

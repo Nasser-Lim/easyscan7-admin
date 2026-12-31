@@ -1,8 +1,8 @@
 // 도움말 — 결재 흐름, 역할별 안내, 자주 묻는 질문, 현재 AI 적격 정책.
-import { api } from "../api.js?v=69cf6b2";
-import { ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL, ROLE, chip, clear, dateTime, displayTeamName, h, icon, spinner, policyVer } from "../ui.js?v=69cf6b2";
-import { BUILD, VERSION } from "../version.js?v=69cf6b2";
-import { pageHeader } from "./shell.js?v=69cf6b2";
+import { api } from "../api.js?v=19fbd1a";
+import { ACCOUNTS, NON_REVIEW_ACCOUNT_LABEL, ROLE, chip, clear, dateTime, displayTeamName, h, icon, spinner, policyVer } from "../ui.js?v=19fbd1a";
+import { BUILD, VERSION } from "../version.js?v=19fbd1a";
+import { pageHeader } from "./shell.js?v=19fbd1a";
 
 const decision = {
   tasks: [["receipt", "증빙 확인"], ["search", "비적격 사유 검토"], ["check", "승인·불승인 결정"]],
@@ -47,7 +47,7 @@ const FAQ = [
   ["결재를 잘못 눌렀어요.", "각 팀은 자기 팀이 마지막으로 한 결재(승인·분류·불승인)를 다음 단계가 처리하기 전까지 증빙 상세의 [내 결재 취소]로 되돌릴 수 있습니다. 취소하면 직전 단계로 돌아가고 이력에 남습니다. 다음 단계가 이미 처리했다면 그 담당자에게 반려를 요청하세요."],
   ["촬영만 하고 제출하지 않으면 어떻게 되나요?", "사진과 수정값은 촬영앱 초안에 저장됩니다. 이어쓰기 링크에서 작성한 내용을 불러올 수 있고, 최종 제출하면 관리웹 증빙 목록에 등록됩니다."],
   ["월별 정산과 분기별 정산 중 무엇으로 하나요?", "보도BIZ팀·재무팀이 '한도·정산 설정'에서 정합니다. 바꾸면 증빙 조회·결재함·한도·정산 출력이 그 단위로 바뀝니다. 한도는 분기 값으로 저장하고 월별이면 분기 ÷ 3 으로 계산합니다. 기간은 영수증 사용일 기준이며 증빙에서 직접 바꿀 수 있습니다."],
-  ["비결재 증빙은 어떻게 올리나요?", `계정 목록의 ‘${NON_REVIEW_ACCOUNT_LABEL}’에서 통신비·급여·임차료 등 해당 계정을 골라 올리세요. 판독 후 자동 보관되며, 검토가 필요한 건은 증빙 상세에서 원본을 확인하고 보관하세요.`],
+  ["비결재 증빙은 어떻게 올리나요?", `계정 목록의 ‘${NON_REVIEW_ACCOUNT_LABEL}’에서 통신비·급여·임차료 등 해당 계정을 골라 올리세요. 별도 보관·결재 없이 정산에 자동 반영됩니다. 상세에서 바로 수정할 수 있으며, 금액 미확인·결제 대기는 증빙 근거에 표시됩니다.`],
   ["전표에 붙일 증빙은 어떻게 받나요?", "'정산 출력'에서 계정별 [증빙 PDF]를 누르면 원본을 엑셀과 같은 번호·순서로 한 쪽에 한 장씩 모은 PDF 를 받습니다."],
   ["여기서 말하는 '결재'는 ERP 전표 결재인가요?", "아니요. 이 시스템 안의 결재(보도BIZ팀 분류 → 국제부장 전결)입니다. 재무팀 결재는 이 시스템에서 하지 않고 ERP 전표 결재에서 진행합니다."],
   ["개인 정산과 지국 공용은 어떻게 나누나요?", "특파원이 1명인 지국은 모든 증빙을 해당 담당자의 조회와 정산에 모읍니다. 2명인 지국은 취재비·차량유지비 등 개인 비용을 특파원별로, 경상비·사무실 임차료·통신비·급여를 지국 공용으로 모읍니다."],
@@ -79,7 +79,7 @@ function diagram(role) {
         h("div", {}, result("check", "승인 시 완료"), result("x", "불승인 시 지급 제외")))),
     h("div", { class: "route-notes" },
       step("return", "return", "반려 시 보완 후 재제출", "AI 반려 시 소명 가능"),
-      step("other", "file", "비결재 실비", "결재 없이 보관 후 정산"),
+      step("other", "file", "비결재 실비", "업로드 → 정산 자동 반영"),
       step("finance", "print", "재무팀", "전표 결재는 ERP에서 진행")));
 }
 

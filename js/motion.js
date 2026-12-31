@@ -1,4 +1,4 @@
-import { h, select } from "./ui.js?v=69cf6b2";
+import { h, select } from "./ui.js?v=19fbd1a";
 
 const KEY = "es7.motion";
 const MODES = [["auto", "자동"], ["full", "전체 효과"], ["off", "끄기"]];
