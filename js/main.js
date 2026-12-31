@@ -1,21 +1,21 @@
 // 관리웹 진입점 — 세션 확인 → 로그인 화면 또는 앱 셸 + 해시 라우터.
-import { api, hasSession, logout, onSignedOut } from "./api.js?v=5ae3e0f";
-import { BRANCH, clear, h, spinner, toast, errorText, updateCatalog, workSummaryDialog } from "./ui.js?v=5ae3e0f";
-import { renderLogin } from "./views/login.js?v=5ae3e0f";
-import { renderShell, setActiveNav } from "./views/shell.js?v=5ae3e0f";
-import { renderHome } from "./views/home.js?v=5ae3e0f";
-import { renderUpload } from "./views/upload.js?v=5ae3e0f";
-import { renderEntries } from "./views/entries.js?v=5ae3e0f";
-import { renderAccount } from "./views/account.js?v=5ae3e0f";
-import { renderInbox, refreshInboxBadge } from "./views/inbox.js?v=5ae3e0f";
-import { renderHelp } from "./views/help.js?v=5ae3e0f";
-import { renderLimitSettings } from "./views/limitcfg.js?v=5ae3e0f";
-import { renderPolicy } from "./views/policy.js?v=5ae3e0f";
-import { renderSettle } from "./views/settle.js?v=5ae3e0f";
-import { renderBureau } from "./views/bureau.js?v=5ae3e0f";
-import { renderMaster } from "./views/master.js?v=5ae3e0f";
-import { initUploadQueue, resetUploadQueue } from "./uploadjob.js?v=5ae3e0f";
-import { loadMode } from "./period.js?v=5ae3e0f";
+import { api, hasSession, logout, onSignedOut } from "./api.js?v=99b07e8";
+import { BRANCH, clear, h, spinner, toast, errorText, updateCatalog, workSummaryDialog } from "./ui.js?v=99b07e8";
+import { renderLogin } from "./views/login.js?v=99b07e8";
+import { renderShell, setActiveNav } from "./views/shell.js?v=99b07e8";
+import { renderHome } from "./views/home.js?v=99b07e8";
+import { renderUpload } from "./views/upload.js?v=99b07e8";
+import { renderEntries } from "./views/entries.js?v=99b07e8";
+import { renderAccount } from "./views/account.js?v=99b07e8";
+import { renderInbox, refreshInboxBadge } from "./views/inbox.js?v=99b07e8";
+import { renderHelp } from "./views/help.js?v=99b07e8";
+import { renderLimitSettings } from "./views/limitcfg.js?v=99b07e8";
+import { renderPolicy } from "./views/policy.js?v=99b07e8";
+import { renderSettle } from "./views/settle.js?v=99b07e8";
+import { renderBureau } from "./views/bureau.js?v=99b07e8";
+import { renderMaster } from "./views/master.js?v=99b07e8";
+import { initUploadQueue, resetUploadQueue } from "./uploadjob.js?v=99b07e8";
+import { loadMode } from "./period.js?v=99b07e8";
 
 const app = document.getElementById("app");
 let me = null;
@@ -120,10 +120,12 @@ async function boot() {
   const nav = accountNav();
   content = renderShell(app, me, nav);
   initUploadQueue(me);
+  const destination = parseHash();
+  const directEvidence = destination.route === "entries" && destination.params[0] && destination.params[0] !== "returned";
   navigate();
   const hasInbox = nav.some((item) => item.route === "inbox");
   if (hasInbox) refreshInboxBadge(me);
-  if (hasInbox || me.role === "staff") dailyWorkSummary(me);
+  if (!directEvidence && (hasInbox || me.role === "staff")) dailyWorkSummary(me);
 }
 
 async function dailyWorkSummary(user) {
