@@ -1,13 +1,13 @@
-import { coverageCard } from "./coverage.js?v=99b07e8";
+import { coverageCard } from "./coverage.js?v=fdffacc";
 // 홈 — 고른 정산 분기(현분기·전분기)의 요약 지표, 한도 현황, 최근 증빙, 바로가기.
-import { api } from "../api.js?v=99b07e8";
-import { IN_REVIEW, WRITING_STATUSES, clear, dateText, empty, errorText, h, icon, metricTile, money, spinner, statusChip } from "../ui.js?v=99b07e8";
-import { compactFlow } from "../flow.js?v=99b07e8";
-import { loadFx, sumIn } from "../fx.js?v=99b07e8";
-import { getPeriod, periodCaption, periodControls, savedDateRange } from "../period.js?v=99b07e8";
-import { limitsCard } from "./limits.js?v=99b07e8";
-import { renderDashboard } from "./dashboard.js?v=99b07e8";
-import { pageHeader } from "./shell.js?v=99b07e8";
+import { api } from "../api.js?v=fdffacc";
+import { IN_REVIEW, WRITING_STATUSES, clear, dateText, empty, errorText, h, icon, metricTile, money, spinner, statusChip } from "../ui.js?v=fdffacc";
+import { compactFlow } from "../flow.js?v=fdffacc";
+import { loadFx, sumIn } from "../fx.js?v=fdffacc";
+import { getPeriod, periodCaption, periodControls, savedDateRange } from "../period.js?v=fdffacc";
+import { limitsCard } from "./limits.js?v=fdffacc";
+import { renderDashboard } from "./dashboard.js?v=fdffacc";
+import { pageHeader } from "./shell.js?v=fdffacc";
 
 export function renderHome(el, ctx) {
   if (ctx.me.role !== "staff") return renderDashboard(el); // 본사(보도BIZ팀·국제부장·재무팀): 전 지국 대시보드
