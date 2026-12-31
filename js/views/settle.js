@@ -1,15 +1,15 @@
-import { coverageCard } from "./coverage.js?v=8599895";
+import { coverageCard } from "./coverage.js?v=5ae3e0f";
 // 정산 출력 — 정산 기간(월/분기)의 정산 대상 증빙으로 재무팀 정산 양식(엑셀)과 증빙 묶음 PDF 를 내려받는다.
 // 지국 담당자용 정산 요청서와 본사 정산내역서를 내려받는다.
 //   · 결재 대상(취재비·경상비·차량유지비): 최종 결재 완료분 → 세부내역 시트
 //   · 기타 계정: 보관(제출 완료)분 → 정산서 시트에 계정별 합계
-import { s } from "../charts.js?v=8599895";
-import { api } from "../api.js?v=8599895";
-import { branchFlag } from "../branchicons.js?v=8599895";
-import { getPeriod, periodCaption, periodControls, savedDateRange } from "../period.js?v=8599895";
+import { s } from "../charts.js?v=5ae3e0f";
+import { api } from "../api.js?v=5ae3e0f";
+import { branchFlag } from "../branchicons.js?v=5ae3e0f";
+import { getPeriod, periodCaption, periodControls, savedDateRange } from "../period.js?v=5ae3e0f";
 import { BRANCH, NON_REVIEW_ACCOUNT_LABEL, OTHER_ACCOUNTS, clear, errorText, field, h, icon,
-  money, newYorkOtherAccounts, select, spinner, toast, visibleCorrespondents, hasSharedScope } from "../ui.js?v=8599895";
-import { pageHeader } from "./shell.js?v=8599895";
+  money, newYorkOtherAccounts, select, spinner, toast, visibleCorrespondents, hasSharedScope } from "../ui.js?v=5ae3e0f";
+import { pageHeader } from "./shell.js?v=5ae3e0f";
 
 const ACCOUNT_ORDER = ["취재비", "경상비", "차량유지비"];
 const SHEET = { 취재비: "취재비", 경상비: "지국경상비", 차량유지비: "차량유지비" };
@@ -94,6 +94,17 @@ export function renderSettle(el, { me }) {
     const previous = caption?.textContent;
     if (caption) caption.textContent = "만드는 중…";
     try {
+      if (/\/export(?:-detail)?\?/.test(path)) {
+        if (caption) caption.textContent = "정산 근거 확인 중…";
+        const preparePath = path.replace(/\/export(?:-detail)?\?/, "/prepare-export?").replace(/&include_pending=true/, "");
+        let result;
+        for (let batch = 0; batch < 25; batch++) {
+          result = await api.post(preparePath, {});
+          if (!result.remaining || result.busy) break;
+        }
+        if (result.unresolved || result.busy) toast("일부 급여 구분은 확인이 필요합니다. 원본 금액은 유지됩니다.", "warn");
+        if (caption) caption.textContent = "만드는 중…";
+      }
       const { blob, filename } = await api.download(path);
       const href = URL.createObjectURL(blob);
       const a = h("a", { href, download: filename || fallback });

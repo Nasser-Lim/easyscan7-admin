@@ -1,5 +1,5 @@
-import { h, icon } from "./ui.js?v=8599895";
-import { automaticReview } from "./reviewrules.js?v=8599895";
+import { h, icon } from "./ui.js?v=5ae3e0f";
+import { automaticReview } from "./reviewrules.js?v=5ae3e0f";
 
 const kinds = {
   source: { label: "원본 판독 오류", short: "판독 오류", icon: "scanReview", action: "원본과 판독한 금액·날짜를 대조해 주세요." },
