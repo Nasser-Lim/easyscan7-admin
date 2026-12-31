@@ -1,29 +1,29 @@
-import { coverageCard } from "./coverage.js?v=fdffacc";
-import { reviewBadge, reviewCounts, reviewPanel, reviewReason } from "../reviewreason.js?v=fdffacc";
-import { statementIssues } from "../reviewrules.js?v=fdffacc";
+import { coverageCard } from "./coverage.js?v=3312791";
+import { reviewBadge, reviewCounts, reviewPanel, reviewReason } from "../reviewreason.js?v=3312791";
+import { statementIssues } from "../reviewrules.js?v=3312791";
 // 증빙 조회 — 필터·정렬 목록, 일괄 제출, 상세 서랍(원본 증빙 대조 + 수정·제출·삭제 / 결재).
 // 지국 담당자: 자기 지국 · 본사 결재자: 전 지국(지국 필터), 결재는 결재함 또는 이 화면의 상세 서랍에서.
-import { api } from "../api.js?v=fdffacc";
-import { pdfPreview } from "../pdfviewer.js?v=fdffacc";
-import { validBox, markPhoto, sourceAmount } from "../amountmark.js?v=fdffacc";
+import { api } from "../api.js?v=3312791";
+import { pdfPreview } from "../pdfviewer.js?v=3312791";
+import { validBox, markPhoto, sourceAmount } from "../amountmark.js?v=3312791";
 import {
   ACCOUNTS, ACTION_LABEL, BRANCH, CORRESPONDENTS, DOC_TYPE, branchCorrespondents, correspondentName, personText, amountEditNote, ELIGIBILITY, FINAL, IN_REVIEW, NON_REVIEW_ACCOUNT_LABEL, REVIEW_OUTCOME, ROLE, STAFF_EDITABLE, STATUS, WRITING_STATUSES, chip, clear,
   bulkProgressDialog, confirmDialog, promptDialog, dateText, dateTime, displayTeamName, empty, errorText, field, h, icon, money, noticeParts,
   ALL_ACCOUNTS, accountSelect, isCoreAccount, metricTile, mobileDisclosure, mobileReceiptCard, periodBadge, quarterLabel, quarterOf, resubmittedBadge, select, spinner, statusChip, tip, toast,
-} from "../ui.js?v=fdffacc";
+} from "../ui.js?v=3312791";
 import { currentPeriod, getMode, isDateRange, isPeriodOf, periodCaption, periodOfEntry, periodOptions, periodControls,
-  savedDateRange, unitName } from "../period.js?v=fdffacc";
-import { aiGatePanel } from "../aigate.js?v=fdffacc";
-import { branchFlag } from "../branchicons.js?v=fdffacc";
-import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=fdffacc";
-import { entryFilters, matchesAccount, REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS } from "../entryfilters.js?v=fdffacc";
-import { createPager } from "../pager.js?v=fdffacc";
-import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=fdffacc";
-import { sharedEntry } from "../ui.js?v=fdffacc";
-import { compactFlow, flowDiagram } from "../flow.js?v=fdffacc";
-import { fxStrip, loadFx, sumIn } from "../fx.js?v=fdffacc";
-import { refreshInboxBadge } from "./inbox.js?v=fdffacc";
-import { pageHeader } from "./shell.js?v=fdffacc";
+  savedDateRange, unitName } from "../period.js?v=3312791";
+import { aiGatePanel } from "../aigate.js?v=3312791";
+import { branchFlag } from "../branchicons.js?v=3312791";
+import { branchPersonFilters, matchesPerson } from "../personfilter.js?v=3312791";
+import { entryFilters, matchesAccount, REVIEW_ACCOUNTS, NON_REVIEW_ACCOUNTS } from "../entryfilters.js?v=3312791";
+import { createPager } from "../pager.js?v=3312791";
+import { entryGroups, fileHeading, expenseFacts } from "../evidencefile.js?v=3312791";
+import { sharedEntry } from "../ui.js?v=3312791";
+import { compactFlow, flowDiagram } from "../flow.js?v=3312791";
+import { fxStrip, loadFx, sumIn } from "../fx.js?v=3312791";
+import { refreshInboxBadge } from "./inbox.js?v=3312791";
+import { pageHeader } from "./shell.js?v=3312791";
 
 const EDITABLE_STATUS = STAFF_EDITABLE; // 지국 담당자가 고치고 제출할 수 있는 상태
 const STATUS_OPTIONS = [["", "전체 상태"], ["writing", "작성중"], ["review", "결재 대기"],
