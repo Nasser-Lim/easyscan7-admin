@@ -16,12 +16,14 @@ export function statementIssues(data, rows, branch, quarter) {
   for (const group of data.groups || []) {
     for (const line of group.audit?.review || []) {
       const e = entries.get(line.entryId);
+      const receiptAmount = line.receiptAmount ?? line.amount;
       if (!e || group.account !== e.account || line.cancelled || line.currency !== e.currency ||
-          !Number.isFinite(line.amount) || !Number.isFinite(e.amount) || cents(line.amount) !== cents(e.amount) ||
+          !Number.isFinite(line.amount) || !Number.isFinite(e.amount) || cents(receiptAmount) !== cents(e.amount) ||
           line.receiptDate !== e.txnDate || line.receiptMerchant !== e.merchant) continue;
       result.set(e.id, ledger(
-        `장부 ${line.page}쪽 ${line.number}번 · ${line.date || "날짜 미상"} ${line.merchant || "상호 미상"} / 증빙 · ${e.txnDate || "날짜 미상"} ${e.merchant || "상호 미상"}`,
-        "금액이 같은 대조 후보입니다. 거래일과 가맹점을 확인해 주세요."));
+        `장부 ${line.page}쪽 ${line.number}번 · ${line.date || "날짜 미상"} ${line.merchant || "상호 미상"} ${line.amount} ${line.currency} / 증빙 · ${e.txnDate || "날짜 미상"} ${e.merchant || "상호 미상"} ${e.amount} ${e.currency}`,
+        cents(line.amount) !== cents(e.amount) ? "같은 거래의 금액 차이 후보입니다. 원본 금액과 장부 입력값을 대조해 주세요."
+          : "동일 거래 후보입니다. 거래일과 가맹점을 확인해 주세요."));
     }
   }
   return result;
@@ -91,7 +93,7 @@ export function automaticReview(e) {
   if (low(amountConf, .9) || low(dateConf, .85))
     return source("금액 또는 날짜의 판독 신뢰도가 낮습니다.", "최종 결제액과 거래일을 원본에서 확인해 주세요.");
   const calc = (e.deriveFlags || []).find(n => /판독|인식 실패|검산|합계 불일치|금액이 맞지|금액 계산/.test(n));
-  if (calc) return source(calc, "원본의 소계·세금·수수료·팁 반영 여부를 확인해 주세요.");
+  if (calc) return accounting("검산 확인 필요 · " + calc, "판독 오류로 확정하지 않았습니다. 소계·세금·할인·수수료·팁 반영 여부를 확인해 주세요.");
   const q = e.txnDate.slice(0, 4) + "Q" + Math.ceil(Number(e.txnDate.slice(5, 7)) / 3);
   if (e.quarter && q !== e.quarter)
     return accounting(`거래일은 ${q}, 적용 분기는 ${e.quarter}입니다.`, "사용 기간과 청구일·지급일 중 정산 기준을 확인해 주세요.");

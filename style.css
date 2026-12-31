@@ -357,6 +357,8 @@ select.input { padding-right: 28px; }
 .kpis > .card-loading { grid-column: 1 / -1; padding: 22px 0; background: var(--surface); }
 .kpis-sm { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .entries-kpis { margin-bottom: 7px; }
+.viewer-reading-note { display:flex; align-items:flex-start; gap:6px; padding:8px 12px; background:#fff6df; color:#714509; font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+.viewer-reading-note .ic { flex:none; width:16px; height:16px; margin-top:1px; }
 .entry-preset-caption { display: none; }
 .entry-period-presets { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .entry-period-presets .btn { min-height: 34px; border-radius: 7px; box-shadow: none; }

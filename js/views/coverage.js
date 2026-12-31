@@ -1,10 +1,11 @@
-import { api } from "../api.js?v=bd9a6a7";
-import { h, icon, money, quarterLabel } from "../ui.js?v=bd9a6a7";
+import { api } from "../api.js?v=69cf6b2";
+import { h, icon, money, quarterLabel } from "../ui.js?v=69cf6b2";
 
 function exceptions(audit) {
   if (!audit) return null;
-  const rows = [...audit.missing.map(row => [row, "누락 후보"]), ...audit.review.map(row =>
-    [row, row.receiptDate?.endsWith(row.date) ? "상호 확인" : "날짜 확인"])];
+  const rows = [...audit.missing.map(row => [row, row.reason === "ambiguous" ? "연결 후보 중복" : "누락 후보"]), ...audit.review.map(row =>
+    [row, row.differences?.includes("amount") ? "금액 차이 확인"
+      : row.receiptDate?.endsWith(row.date) ? "상호 확인" : "날짜 확인"])];
   const sums = new Map();
   for (const row of audit.missing) sums.set(row.currency, (sums.get(row.currency) || 0) + row.amount);
   return h("details", { class: "cov-list" },
@@ -18,7 +19,8 @@ function exceptions(audit) {
       h("small", {}, reason, " · ", row.page, "쪽 ", row.number, "번 · ", row.date || "일자 미상"),
       h("strong", {}, money(row.amount, row.currency)),
       h("span", {}, row.merchant || "상호 미상"),
-      row.entryId ? h("small", {}, "영수증 ", row.receiptDate || "—", " · ", row.receiptMerchant || "상호 미상") : null,
+      row.entryId ? h("small", {}, "영수증 ", row.receiptDate || "—", " · ", row.receiptMerchant || "상호 미상",
+        row.receiptAmount != null ? " · " + money(row.receiptAmount, row.receiptCurrency || row.currency) : null) : null,
       h("small", {class:"muted"}, row.file))));
 }
 

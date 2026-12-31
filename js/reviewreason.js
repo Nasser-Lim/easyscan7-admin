@@ -1,5 +1,5 @@
-import { h, icon } from "./ui.js?v=bd9a6a7";
-import { automaticReview } from "./reviewrules.js?v=bd9a6a7";
+import { h, icon } from "./ui.js?v=69cf6b2";
+import { automaticReview } from "./reviewrules.js?v=69cf6b2";
 
 const kinds = {
   source: { label: "원본 판독 오류", short: "판독 오류", icon: "scanReview", action: "원본과 판독한 금액·날짜를 대조해 주세요." },
@@ -11,10 +11,17 @@ const kinds = {
 export function reviewReason(e) {
   const saved = e.reviewReason;
   if (e.status === "flagged" && saved && Object.hasOwn(kinds, saved.kind) && saved.detail && saved.action &&
-      Object.entries(saved.basis || {}).every(([field, value]) => e[field] === value)) {
+      Object.entries(saved.basis || {}).every(([field, value]) => (e[field] ?? null) === value)) {
     return { ...kinds[saved.kind], kind: saved.kind, detail: saved.detail, action: saved.action, confirmed:true };
   }
   const result = automaticReview(e);
+  const deep = e.deepReview;
+  if (["draft", "filed", "flagged"].includes(e.status) && !e.statementIssue &&
+      deep?.basis && Object.hasOwn(kinds, deep.kind) && deep.detail && deep.action &&
+      Object.entries(deep.basis).every(([key, value]) => (e[key] ?? null) === value)) {
+    return { ...kinds[deep.kind], kind: deep.kind, detail: deep.detail, action: deep.action,
+      method: deep.rule ? "심층 검증 · 자체 대조" : "Gemini 심층 검증" };
+  }
   return result && { ...kinds[result.kind], ...result };
 }
 
@@ -46,6 +53,6 @@ export function reviewPanel(reason) {
   if (!reason) return null;
   return h("section", {class:"review-panel review-" + reason.kind, "aria-label":"검토 사유"},
     icon(reason.icon, "ic review-symbol"),
-    h("div", {}, h("strong", {}, reason.label, reason.confirmed ? "" : " · 자동 점검"), reason.detail ? h("p", {}, reason.detail) : null,
+    h("div", {}, h("strong", {}, reason.label, reason.confirmed ? "" : " · " + (reason.method || "자동 점검")), reason.detail ? h("p", {}, reason.detail) : null,
       h("div", {class:"review-next"}, icon("chevron"), reason.action)));
 }

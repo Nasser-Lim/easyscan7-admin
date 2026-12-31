@@ -1,8 +1,24 @@
-import { h } from "./ui.js?v=bd9a6a7";
+import { h } from "./ui.js?v=69cf6b2";
 
 export function validBox(box) {
   return Array.isArray(box) && box.length === 4 && box.every(n => Number.isFinite(n) && n >= 0 && n <= 1000)
     && box[2] > box[0] && box[3] > box[1];
+}
+
+// Legacy imports can have a verified source box without aiAmount/printedTotal.
+// Its page/document binding is required before treating that saved value as the original reading.
+export function sourceAmount(entry) {
+  const saved = entry.amountMark;
+  const bound = saved && Number.isFinite(saved.value) && validBox(saved.box) &&
+    (entry.uploadIds || []).includes(saved.uploadId) &&
+    (entry.sources || []).some(s => s.uploadId === saved.uploadId && s.page === saved.page &&
+      (s.doc ?? 0) === (saved.doc ?? 0));
+  if (bound && saved.role === "reading-difference" && saved.method === "gemini-deep-review" &&
+      saved.registeredValue === entry.amount && (saved.originalAiValue ?? null) === (entry.aiAmount ?? null)) return saved.value;
+  const value = entry.aiAmount ?? entry.handwrittenTotal ?? entry.printedTotal;
+  if (Number.isFinite(value)) return value;
+  if (bound) return saved.value;
+  return !entry.amountEdit && Number.isFinite(entry.amount) ? entry.amount : null;
 }
 
 // 문자 PDF는 독립된 금액 토큰이 정확히 한 번 등장할 때만 원문 위치를 사용한다.
